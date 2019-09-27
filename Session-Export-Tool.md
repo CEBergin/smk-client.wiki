@@ -571,3 +571,136 @@ jsonObjectHolder is set to the result of handleLeafletDrawingsAndGeoJSONLayers o
 
 return should be returning a complete map_config.json file after all the functions inside this.
 
+### fillDrawingWithGeoJSON
+
+
+Okay, this is the big one. It has a large loop, then calls multiple functions to deal with the two arrays created from the loop. It's not impossible to fathom once broken down, or if you focus on specfic sections.
+
+
+```
+
+  // Takes all the Layer information that comes from drawings or GeoJSON and converts it to GeoJSON for export 
+    fillDrawingsWithGeoJSON: function( smk, jsonObjectHolder){
+        let arrayOfGeometryCollections = []
+        let arrayOfMultiPoints = []
+
+        //this is a loop through every layer on the map
+        for (let drawing in smk.$viewer.map._layers) {
+            // if (typeof smk.$viewer.map._layers[drawing].options.style == "undefined") is true it means these are leaflet drawn drawings and not geoJson imports
+            // this if is for leaflet layers created by the leaflet drawing tool
+            if (typeof smk.$viewer.map._layers[drawing].options.style == "undefined") {
+                    let drawingObj = this.getLeaftletDrawing(drawing, smk )
+                    //check if drawing exists, and then convert it to geoJSON before adding it to the jsonObjectHolder
+                    if (drawingObj != null) {
+                        let geoJSONDrawingObj = this.convertLeafletDrawingToGeoJSON(drawingObj);
+                        jsonObjectHolder.drawings.push( geoJSONDrawingObj );
+                    }
+                
+                } else if (typeof smk.$viewer.map._layers[drawing].options.style !== "undefined" && typeof smk.$viewer.map._layers[drawing]._latlngs !== "undefined" ) {
+                    // these should be all the layers imported through the geojson import tool in layerimport AKA were originally in GeoJSON
+                    // need to handle geometry collections differently than straight geoJSON features
+                    if (smk.$viewer.map._layers[drawing].options.originalGeoJSONType == "GeometryCollection"){
+                        // check if arrayOfGeometryCollection already has a geometry collection in it
+                        // if it does we need to find which element contains the other geometry collection pieces
+                        if (arrayOfGeometryCollections.length != 0) {
+                            for ( let element in arrayOfGeometryCollections) {
+                                if (  this.checkForMatchingGeometryCollectionIDsAndHour(arrayOfGeometryCollections[element], smk.$viewer.map._layers[drawing])) {
+                                    arrayOfGeometryCollections[element].arrayOfGeoCollectionElements.push(smk.$viewer.map._layers[drawing])
+                                } else {
+                                    // only should be added if we've already checked the other elements in the array to make sure there was nothing there
+                                    if (element == arrayOfGeometryCollections.length - 1) {
+                                        //must be a part of a different geometry collection
+                                        arrayOfGeometryCollections.push(  this.createJSONGeometryCollectionObject(smk.$viewer.map._layers[drawing])   );
+                                    }
+                                }
+                            }                          
+                        } else {
+                            // if the array doesn't have any elements in it, we can add the first element to the array which contains this geometry element
+                            // as well as it's ID and Time for identification
+                            arrayOfGeometryCollections.push(  this.createJSONGeometryCollectionObject(smk.$viewer.map._layers[drawing])   );
+                        }
+                    } else {
+                        // handles everything that isn't a GeoJSON Geometry Collection
+                        let geoJSONFromImport = this.retrieveExistingGeoJSONFromLeaflet(smk.$viewer.map._layers[drawing]);
+                        jsonObjectHolder.drawings.push(geoJSONFromImport);
+                    }
+
+                // handles addition of point and multi point markers that only have a _latlng not a _latlngs
+                } else if (typeof smk.$viewer.map._layers[drawing].options.style !== "undefined" && typeof smk.$viewer.map._layers[drawing]._latlng !== "undefined") {
+                    if (smk.$viewer.map._layers[drawing].options.originalGeoJSONType == "MultiPoint") {
+                        //multi points require special handling of their GeoJSON once retrieved to be reassembled into their multiarray form rather than seperate multipoint arrays
+                        if (arrayOfMultiPoints.length != 0) {
+                            for ( let element in arrayOfMultiPoints) {
+                                if (  this.checkForMatchingMultiPointIDs(arrayOfMultiPoints[element], smk.$viewer.map._layers[drawing])) {
+                                    arrayOfMultiPoints[element].arrayOfMultiPointElements.push(    smk.$viewer.map._layers[drawing]  )
+                                } else {
+                                    // only should be added if we've already checked the other elements in the array to make sure there was nothing there
+                                    if (element == arrayOfMultiPoints.length - 1) {
+                                    arrayOfMultiPoints.push( this.createJSONMultiPointCollectionObject(smk.$viewer.map._layers[drawing] ));
+                                    }
+                                }
+                            }                          
+                        } else {
+                            // if the array doesn't have any elements in it, we can add the first element to the array which contains this multipoint element
+                            // as well as it's ID and Time for identification
+                            arrayOfMultiPoints.push( this.createJSONMultiPointCollectionObject(smk.$viewer.map._layers[drawing] ));
+                        }
+                    } else {
+                        //the else just deals with regular points which are of course less complicated than multipoints
+                        let geoJSONFromImport = this.retrieveExistingGeoJSONFromLeaflet(smk.$viewer.map._layers[drawing]);
+                        jsonObjectHolder.drawings.push(geoJSONFromImport);
+                    }
+             }
+        }
+
+        // with all the multi point collections gathered together we need to assemble each element into the array (containing seperate multi points) into one multi point for each array element
+        if (arrayOfMultiPoints.length != 0) {
+            for (let multiPointElement in arrayOfMultiPoints){
+                let multiPointGeoJSON = this.reassembleMultiPoints(arrayOfMultiPoints[multiPointElement]);
+                jsonObjectHolder.drawings.push(multiPointGeoJSON);
+            }
+        } 
+
+        
+        // Once all the geomtry collections are, well collected they need to be built into their correct geoJSON, 
+        if (arrayOfGeometryCollections.length != 0) {
+            for (let element in arrayOfGeometryCollections){
+                let geoJSONFromImport = this.reassembleGeoJSONGeometryCollection(arrayOfGeometryCollections[element]);
+                jsonObjectHolder.drawings.push(geoJSONFromImport);
+            }
+        }
+
+        // Now that the geometry collections are collected and identified, and all the multipoints and points are assemblemed in JSON, the two can be combined
+        // we can loop through the available drawings for geometry collections, and then if a point matches their ID and hour it can be added to that geometry collection
+        // if an encountered point has no collection then we can break
+        // we'll make the changes into a copied version of jsonObjectHolder and then assign that to the actual jsonObjectHolder once the changes are made
+        let tempJsonObjectHolder = jsonObjectHolder.drawings;
+        tempJsonObjectHolder = this.combineGeometryCollectionsAndPointsAndMultiPoints(tempJsonObjectHolder, jsonObjectHolder);
+        
+        
+
+        // still need to handle the chance that points and multipoints may have come from a geocollection made entirely of them, so we need to scan each element outside of a geocollection
+        // and if it has a geocollection propery, then we need to scan each geocollection to see if the geocollectionID of the lone point/multi point matches the point of the geocollection
+        // if there is a match, it's already inside and we can keep going, but if it finishes the loop without finding any geocollections with that ID then it needs to create it's geocollection
+        tempJsonObjectHolder = this.handlePointAndMultiPointOnlyGeoCollections( tempJsonObjectHolder );
+
+        
+
+
+        // Now that all the points and multi points that should be inside their geoCollections are safely inside we'll copy over everything inside a geoCollection, or outside that has the
+        // No Geo Collection value for their geometryCollectionIDPointAndMultiPoint
+        jsonObjectHolder.drawings = []
+        for (let drawing in tempJsonObjectHolder){
+            if ( typeof tempJsonObjectHolder[drawing].properties != "undefined" && typeof tempJsonObjectHolder[drawing].properties.geometryCollectionIDPointAndMultiPoint != "undefined" && tempJsonObjectHolder[drawing].geometry.type != "GeometryCollection" && tempJsonObjectHolder[drawing].properties.geometryCollectionIDPointAndMultiPoint != "No Geo Collection" && tempJsonObjectHolder[drawing].properties.geometryCollectionIDPointAndMultiPoint != null){
+                //nothing happens because we're not adding anything
+            } else {
+                jsonObjectHolder.drawings.push(tempJsonObjectHolder[drawing])
+            }  
+        }
+        return jsonObjectHolder;
+    },
+
+
+
+
+```
