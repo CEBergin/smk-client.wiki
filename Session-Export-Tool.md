@@ -135,7 +135,7 @@ And that’s it, that’s the data flow process to create a map-config.json file
 
 ## Individual Session Export Functions In-Depth
 
-`
+
 
     function createJsonLink ( smk ) {
         let blob = new Blob([JSON.stringify(SMK.UTIL.copyIntoJSONObject( smk ), null, 2)], {type :    'application/json'});
@@ -148,4 +148,4 @@ And that’s it, that’s the data flow process to create a map-config.json file
         a.dispatchEvent(new MouseEvent(`click`, {bubbles: true, cancelable: true, view: window}));
     }
 
-`
+
