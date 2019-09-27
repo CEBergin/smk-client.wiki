@@ -1,6 +1,6 @@
 # Session Export 
 
-[Individual Session Export Functions In Depth](##individual-session-export-functions-in-depth)
+[Individual Session Export Functions In Depth](##-session-export-functions)
 
 Alright, Session Export. This is a big one. If you were to look at the tool-sessionexport.js you might be forgiven for thinking this is a simple process. Hey it’s only like eighty-something lines.  The problem being that much of the session export functionality is required by other tools to create a map-config file that they can immediately use.
 
@@ -135,7 +135,7 @@ That returns us to the end of “CopyIntoJSONObject” which brings us out SMK.U
 
 And that’s it, that’s the data flow process to create a map-config.json file. Next I’ll go into detail about all of the functions I talked about here during the data transfer process. 
 
-##Individual Session Export Functions In Depth
+## Session Export Functions
 
 I'll start with the one function in sessionexport.js but then we're going to be moving to around line 760 in util.js, right after the whole /////////SMK EXPORT FUNCTIONALITY////////// line.
 
