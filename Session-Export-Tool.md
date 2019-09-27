@@ -1,6 +1,6 @@
 # Session Export 
 
-[Individual Session Export Functions In Depth](##Individual-Session-Export-Functions-In-Depth)
+[Individual Session Export Functions In Depth](##individual-session-export-functions-in-depth)
 
 Alright, Session Export. This is a big one. If you were to look at the tool-sessionexport.js you might be forgiven for thinking this is a simple process. Hey it’s only like eighty-something lines.  The problem being that much of the session export functionality is required by other tools to create a map-config file that they can immediately use.
 
