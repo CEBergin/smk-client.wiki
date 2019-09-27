@@ -1,0 +1,131 @@
+# Session Export 
+
+Alright, Session Export. This is a big one. If you were to look at the tool-sessionexport.js you might be forgiven for thinking this is a simple process. Hey it’s only like eighty-something lines.  The problem being that much of the session export functionality is required by other tools to create a map-config file that they can immediately use.
+
+Hence most of the Session Export functionality is actually within util.js from around line 760 with the big 
+“//////////////////////////////////SMK EXPORT FUNCTIONALITY///////////////////////////////////” title letting you know where all the useful functions start all the way down to around line 2000 where you get the notice below:
+“//////////////////////// END OF SMK SESSION EXPORT FUNCTIONALITY ///////////////////////////”
+
+So that’s a lot of information and functions that are reasonably complex. So the plan here is to describe in a high level way how Session Export works by walking you through the various function calls (and it may not be a bad idea here to follow along with a debugger putting break points in various functions so you see how it works.) and giving you an idea of how the information is collected from SMK and packaged into a map-config file.
+
+Once I’ve discussed the high level information flow, then I’ll go into detail describing how each individual function operates in case you’re attempting to change something later.
+
+## High Level Information Flow
+
+Creating a map-config file
+Session Export starts in tool-sessionexport.js when a user clicks on the session-export button in the toolbar. That button being clicked calls the function “createJsonLink()” passing in the current SMK.MAP[1] object which contains all the needed information for a map-export.
+
+CreateJsonLink then calls SMK.UTIL.copyIntoJSONObject on the SMK-MAP[1] object we passed in. It’s going to give us back a completed map-config.json that we’re going to turn into a blob,  which we create an element which holds the blob as a download link and you get your map-config.json file.
+
+While I will cover that function in detail later, for now the import part is HOW did we generate the map-config file in copyIntoJSONObject.
+
+### Creating a jsonObjectHolder
+
+For our first stop in copyIntoJSONObject is creating the empty jsonObjectHolder that represents the structure of the map-config file we want to create. We get this from createSMKJSONObject which essentially makes an empty json structure and returns it.
+
+Next we want to grab all our data from that initial SMK.MAP[1] object we passed in so we head over to copFromSMK. This essentially transfers over all the values from the current smk object into our created jsonObjectHolder and returns it. If createSMKJSONObject was creating the structure, this is filling that structure with current data.
+While we have copied over the data from the base smk object this doesn’t handle getting information on which layers were currently visible or not. So we need to loop through our tools to find the layer tool, and then call two recursive functions. The first , “recursiveToggleDisplayOff”, which turns all the layers off, and the second “recuresiveSetDisplayVisibility”  which finds the current status of the various layers to set them appropriately.
+Next we find the current co-ordinates and zoom-level so we can set them for the map-config file. 
+
+The only thing left before handing back the completed jsonObjectHolder ready to be turned into a file for download is to call the function handleLeafletDrawingsAndGeoJSONLayers.
+
+###Handling Drawings
+
+Of course the last thing to do in this case is also the largest and most complicated. Unlike everything else we’ve done so far SMK had no previous knowledge of GeoJSON or Leaflet Drawings so we’ll be explicitly gathering this information directly from leaflet and transforming it back into GeoJSON.
+
+Okay so handleLeafletDrawingsAndGeoJSONLayers opens and immediately passes off most of the work to fillDrawingsWithGeoJSON which is going to return your jsonObjectHolder with GeoJSON formatted drawings.
+
+So let’s head into fillDrawingsWithGeoJSON. fillDrawingsWithGeoJSON has an initial main loop through smk.$viewer.map.layers because it needs to identify what layers are GeoJSON or Leaftlet drawing layers as opposed to the other type of layers found in the map.
+
+###Handling Leaflet Drawings
+
+If it finds a leaflet drawing it will go into getLeafletDrawing where it will handle the various leaflet shapes and return different types of leaflet drawing objects based on what it found. Once it has that it still needs to be converted into GeoJSON which is handled by “convertleafletDrawingToGeoJSON” which uses the GeoJOSNCreator class to create the shell of the GeoJSON, and then uses different conversion functions for each type of object to convert the latitude and longitudes. Otherwise it’s mostly copying over data into that GeoJSONCreator instance.
+
+Now all that has to happen for each Leaflet drawing on the map, and the specifics will be slightly different depending on the shape, but once each shape has been processed all leaflet drawings are in the jsonObjectHolder(which will eventually be our map-config.json file).
+
+So great that’s Leaflet Drawings handled. Next the bigger process, processing GeoJSON.
+
+###Handling Imported GeoJSON 
+
+The rest of the considerable process of fillDrawingsWithGeoJSON involves dealing with with GeoJSON. The reason this part of the process is complicated is because GeoJSON can be nested. Most pieces of GeoJSON are a Feature, but a Feature can belong (and most do) to a Feature Collection with surrounds it. Feature Collections also contain Geometry Collections which are made up of separate pieces of Geometry. And these can all be nested within each other. 
+
+If you’re unfamiliar with the structure of GeoJSON you might want to take a second to look at https://geojson.org/ to see some examples of it.
+
+It’s important to remember we’re trying to re-create GeoJSON here. GeoJSON was added to leaflet through an import and we need to re-create that GeoJSON precisely but leaflet doesn’t store any of this information as GeoJSON. Now part of the GeoJSON import into leaflet allows for some fields to be attached which helps us identify which GeoCollections or Feature Collections or MultiPolygons/Points/Lines these individual pieces came from.
+Worth noting that how points were handled shifted partways through development which is why points and multipoints are handled differently compared to all the other GeoJSON objects.
+
+###Geometry Collection Handling
+
+So the first thing the system does is attempt to rebuild Geometry Collections by finding all pieces inside the system that have a Geometry Collection tag attached to their drawing. So we assemble every layer (except points and multipoints) that were originally part of a Geometry Collection.
+
+An important function here is the “createJSONGeometryCollectionObject” which takes an individual layer and determines which Geometry Collection an individual layer comes from an builds an array with that GeoCollections Array to store all of those layers (these layers are still not GeoJSON)
+
+Once this loop is finished we have an array (arrayOfGeometryCollections) that contains all the various layers that were part of a GeometryCollection together (but not as GeoJSON yet!).
+
+While this loop is going on, anything that isn’t in a Geometry Collection (but not Points and MultiPoints as previously discussed, they’re special!) is being processed into GeoJSON via one of the most important functions in this whole process:  “retrieveExistingGeoJSONFromLeaflet” which can and does convert a leaflet map layer into a GeoJSON object.
+
+###Converting leaflet layers into GeoJSON
+
+Converting Layers from GeoJSON is a function with two main sets of switches, depending on if the json is originally from a GeoCollection or not.
+In this case all our GeoCollection data is still being collected into an array so we’re only dealing with GeoJSON of the Non-GeoCollection and Non-Point/Multi Point.
+
+So in the second half of the function we have our switch for the various types of GeoJSON. Each of them when passed to their value use the GeoJSONCreator class to assemble GeoJSON from the layer that was passed to it. In addition each of their latitude and longitudes will have to be handled differently depending on the type of GeoJSON they were, with functions for every type of GeoJSON geography.
+Once this function finished it returns a rebuiltGeoJSON object containing all the relevant data as GeoJSON.
+
+Now that we’ve returned from converting the Non-GeoCollection and Non-Point/Multi Point layers into GeoJSON we still have two pieces left to deal with. The GeoCollections are all still being collected into an array at this point so we need to deal with the Point/MultiPoints.
+
+###Points and MultiPoints
+
+Points are easy. If we have an independent point we can just ship it off to retrieveExistingGeoJSONFromLeaflet and get a nice GeoJOSN point object back that we stuff into drawings.
+
+MultiPoints are more complicated than Points. Generally Multipoints need to be handled in a similar way to Geometry Collections in that way to need to create an array of MultiPoints, which is in turn filled up of arrays that only contain points from the same MultiPoint Collection. Once the loop has finished we’ll have all our layers that are from the same multipoint in an array together ready for processing.
+
+###Outside of the main layer processing loop
+
+Now we’re outside of the mega loop that was handling all layers, distributing them amongst GeoCollections, MultiPoints, as well as turning simpler stuff directly into GeoJSON.
+
+Now currently our MultiPoints and GeoCollections are not GeoJSON, they’re just in arrays with other layers that have similar MultiPoint or Geocollection IDS.
+
+###Reassemble Multi Point
+
+To transform our array of separate points from the same original Multipoint we pass our arrayOfMultiPoints into reassembleMultiPoints which will transform an element of that array back into a GeoJSON MultiPoint and then push it into our drawings. The transformation from layer to GeoJSON still does happen through retrieveExistingGeoJSONFromLeaflet, the data just had to be prepared correctly first.
+
+###Reassemble Geometry Collection
+
+Now all our MultiPoint Collections are correctly reassembled into MultiPoint GeoJSON we need to do the same for the layers in the arrayOfGeometryCollections. In a loop each element of the arrayOfGeometryCollections is passed to “reassambleGeoJSONGeometryCollection” which will do some of the heavy lifting of recombing the Geometry Collection.
+
+Inside ressembleGeoJSONGeometryCollection we’re only dealing with one set of layers from the same Geometry Collection at a time. We generate an outer shell of the Geometry Collection, and then use retrieveExistingGeoJSONFromLeaflet to transform all the layers that will make up the Geometry Collection back into GeoJSON. Once the layer is safely GeoJSON again we can pull all the relevant information from it and add it to the GeoCollection.
+
+Once that finishes for each set of layers from each Geometry Collection or Geometry Collections are safely assembled.
+
+###Combining MultiPoints/Points and GeoCollections
+
+Next we need to account for the fact that some of these Multipoints/Points actually came from one of our existing Geometry Collections. To handle that we run “combineGeometryCollectionsAndPointsAndMultiPoints” which recombines the two by checking if the points or multi points had a geometry collection ID and then seeing if a Geometry Collection exists with that ID then recombining them.
+
+Now that only worked if the MultiPoints/Points came from a Geometry Collection that was already created, because it had other geometries inside it. It does not account for the situation where the Geometry Collection was made entirely of MultiPoints/Points. To handle that the next function that is called is “handlePointAndMultiPointOnlyGeoCollections”
+
+This function is complex as it has to look through the existing GeoCollections to see if a Point/Multi point is from that GeoCollection, if it is it has to see if it’s already inside it, if it’s not it needs to be added to it.
+
+The tricky part is that sometimes you’ve checked all the GeoCollectionsID compared to your Point/MultiPoint GeoCollectionID and not found a match meaning you need to create a GeoCollection with that value, which later Points/MultiPoints need to check because they made be from that GeoCollection as well.
+
+The end result is that all Points/MultiPoints are inside GeoCollections, sometimes ones that were just generated for them.
+
+###Dealing with duplicates
+
+Because values were copied from drawings into their GeoJSON we now have duplicates. That’s why the last two steps used a duplicate of our drawings array so as not to fill it with duplicates unnecessarily. So the last thing we do is filter out the duplicates to ensure no copies get transferred to the main array.
+
+Now that’s the end of fillDrawingsWithGeoJSON which means we return back to handleLeafletDrawingsAndGeoJSONLayers but now we have all our layers as their correct GeoJSON. Well mostly. Still one type of GeoJSON left to handle but we needed everything else handled first.
+
+###GeoJSONFeature Collections
+
+Next all our individual elements be they Geometry Collections or other loose features need to get wrapped up in the GeoJSON Feature Collections they may have originally come from. For that we loop through all our drawings adding them to a feature collection if they have one via “buildingAFeatureCollection.”
+
+Now that everything has been copied into an arrayOfFeatureCollections we delete the originals still outside a feature collection all the handling of GeoJSON is complete and we return the jsonObjectHolder once again.
+
+That returns us to the end of “CopyIntoJSONObject” which brings us out SMK.UTIL entirely and back to tool-sessionexport.js inside the createJsonLink which creates an element to be clicked to download the map-config.json file we just created.
+
+And that’s it, that’s the data flow process to create a map-config.json file. Next I’ll go into detail about all of the functions I talked about here during the data transfer process. 
+
+## Individual Session Export Functions In-Depth
+
+
