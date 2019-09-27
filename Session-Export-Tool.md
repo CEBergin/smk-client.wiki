@@ -27,7 +27,10 @@ While I will cover that function in detail later, for now the import part is HOW
 
 For our first stop in copyIntoJSONObject is creating the empty jsonObjectHolder that represents the structure of the map-config file we want to create. We get this from createSMKJSONObject which essentially makes an empty json structure and returns it.
 
-Next we want to grab all our data from that initial SMK.MAP[1] object we passed in so we head over to copFromSMK. This essentially transfers over all the values from the current smk object into our created jsonObjectHolder and returns it. If createSMKJSONObject was creating the structure, this is filling that structure with current data.
+Next we want to grab all our data from that initial SMK.MAP[1] object we passed in so we head over to copyFromSMK. This essentially transfers over all the values from the current smk object into our created jsonObjectHolder and returns it. If createSMKJSONObject was creating the structure, this is filling that structure with current data.
+
+### Changing Layer Visibility
+
 While we have copied over the data from the base smk object this doesn’t handle getting information on which layers were currently visible or not. So we need to loop through our tools to find the layer tool, and then call two recursive functions. The first , “recursiveToggleDisplayOff”, which turns all the layers off, and the second “recuresiveSetDisplayVisibility”  which finds the current status of the various layers to set them appropriately.
 Next we find the current co-ordinates and zoom-level so we can set them for the map-config file. 
 
