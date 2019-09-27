@@ -148,4 +148,45 @@ And that’s it, that’s the data flow process to create a map-config.json file
         a.dispatchEvent(new MouseEvent(`click`, {bubbles: true, cancelable: true, view: window}));
     }
 
+createJsonLink ( smk ) takes in an SMK Object, calls SMK.UTIL.copyIntoJSONObject( smk ) while passing smk and turns the result of that(JSON) into a blob. From there it creates an element, creates a url for the blob and adds it to an href. The file name is created via the a.download value. Then the element is clicked via a dispatchEvent downloading the file.
 
+
+```
+
+    // takes the empty JSON holder and the smk object and fills the smkJSON holder with the useful values of smk to create a JSON file that can be used as a map-config
+    // or at least as a similar file
+    // should come back and clean this up into a readable for loop going through smk and checking all it's properties against jsonObjectHolder's properties that way
+    copyIntoJSONObject: function( smk ){
+        let jsonObjectHolder = this.createSMKJSONObject()
+        
+        jsonObjectHolder = this.copyFromsmk ( jsonObjectHolder, smk);
+
+        // check state and set it appropriately for the various tool displayers
+        // first turn everything off
+        for (let tool in jsonObjectHolder.tools) {
+            if (jsonObjectHolder.tools[tool].type == "layers") {
+                jsonObjectHolder.tools[tool].display = this.recursiveToggleDisplayOff(jsonObjectHolder.tools[tool].display);
+                jsonObjectHolder.tools[tool].display = this.recuresiveSetDisplayVisibility( jsonObjectHolder.tools[tool].display, SMK.MAP[1].$viewer.layerDisplayContext.root.items);
+            }
+        }
+        
+        // can find co-ordinates and zoom here, but only if it's changed
+        if (smk.$viewer.map._animateToCenter){
+            //////console.log(smk.$viewer.map._animateToCenter)
+            jsonObjectHolder.viewer.location.center[0] = smk.$viewer.map._animateToCenter.lng;
+            jsonObjectHolder.viewer.location.center[1] = smk.$viewer.map._animateToCenter.lat;
+        }
+        if (smk.$viewer.map._animateToZoom){
+            //////console.log(smk.$viewer.map._animateToZoom)
+            jsonObjectHolder.viewer.location.zoom = smk.$viewer.map._animateToZoom;
+        }
+        //handle all the exports of leaflet drawing layers as well as GeoJSON layers here
+        if (smk.$viewer.type == "leaflet") {
+            jsonObjectHolder = this.handleLeafletDrawingsAndGeoJSONLayers( smk, jsonObjectHolder );
+        } else {
+            ////console.log ("No esri3D support for circles yet, sorry.")
+        }
+        return jsonObjectHolder;
+    },
+
+```
