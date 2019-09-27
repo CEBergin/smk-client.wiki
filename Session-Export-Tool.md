@@ -136,7 +136,7 @@ And that’s it, that’s the data flow process to create a map-config.json file
 ## Individual Session Export Functions In-Depth
 
 
-
+### createJsonLink
     function createJsonLink ( smk ) {
         let blob = new Blob([JSON.stringify(SMK.UTIL.copyIntoJSONObject( smk ), null, 2)], {type :    'application/json'});
         
@@ -150,6 +150,8 @@ And that’s it, that’s the data flow process to create a map-config.json file
 
 createJsonLink ( smk ) takes in an SMK Object, calls SMK.UTIL.copyIntoJSONObject( smk ) while passing smk and turns the result of that(JSON) into a blob. From there it creates an element, creates a url for the blob and adds it to an href. The file name is created via the a.download value. Then the element is clicked via a dispatchEvent downloading the file.
 
+
+### copyINtoJSONObject
 
 ```
 
