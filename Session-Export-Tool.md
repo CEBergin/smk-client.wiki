@@ -133,7 +133,7 @@ That returns us to the end of “CopyIntoJSONObject” which brings us out SMK.U
 
 And that’s it, that’s the data flow process to create a map-config.json file. Next I’ll go into detail about all of the functions I talked about here during the data transfer process. 
 
-## Individual Session Export Functions In-Depth
+[Individual SessiOn Export Functions In Depth](##Individual-Session-Export-Functions-In-Depth)
 
 I'll start with the one function in sessionexport.js but then we're going to be moving to around line 760 in util.js, right after the whole /////////SMK EXPORT FUNCTIONALITY////////// line.
 
