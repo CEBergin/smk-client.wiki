@@ -151,7 +151,7 @@ And that’s it, that’s the data flow process to create a map-config.json file
 createJsonLink ( smk ) takes in an SMK Object, calls SMK.UTIL.copyIntoJSONObject( smk ) while passing smk and turns the result of that(JSON) into a blob. From there it creates an element, creates a url for the blob and adds it to an href. The file name is created via the a.download value. Then the element is clicked via a dispatchEvent downloading the file.
 
 
-### copyINtoJSONObject
+### copyIntoJSONObject
 
 ```
 
@@ -192,3 +192,16 @@ createJsonLink ( smk ) takes in an SMK Object, calls SMK.UTIL.copyIntoJSONObject
     },
 
 ```
+
+jsonObjectHolder is our eventualy map-config.json file. Created and filled with current data in the first two lines.
+
+jsonObjectHolder.tools are all the tools from the current map. These are set to their correct values via recursiveToggleDisplayOff and recursiveSetDisplayVisibility
+
+smk.$viewer.map._animateToCenter is used to find our current map center, but only if it's changed recently.
+
+smk.$viewer.map._animateTZoom is the same as above but for zoom rather that lat/lng.
+
+jsonObjectHolder is set to the result of handleLeafletDrawingsAndGeoJSONLayers only if we're in a leaflet viewer otherwise none of those functions inside it will work.
+
+return should be returning a complete map_config.json file after all the functions inside this.
+
