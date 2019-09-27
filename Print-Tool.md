@@ -1,4 +1,4 @@
-Print
+# Print Tool
 The Print Tool is one of the simplest Forest Health Tools that operates by opening an HTML panel with four different button options inside it. Each of the four buttons calls a different function or a different call to a Library object.
 
 The print tool imports the leaflet browser print library to handle printing for three of it’s four buttons, and ultimately calls browser.print() for the last button because the Print Tool has yet to configure the leaflet browser print library to recognize WMS layers.
@@ -7,7 +7,7 @@ The Print Tool has three main functions and some code that runs on the panel bei
 
 
  
-The Main print function inside Vue methods
+## print
 ```
        print: function  ( event ) {
             let id = event.srcElement.id;
@@ -35,7 +35,7 @@ The Main print function inside Vue methods
               } 
         }
 ```
-This function recieves an event from the panel-print.html page which looks like:
+This function receives an event from the panel-print.html page which looks like:
 ```
     <div>
         <ul>
@@ -52,12 +52,110 @@ We're receiving the id from the event to use for our switch statement, and then 
 In the "defaultPrint" case we're instead calling "preparePrint()"
 
 
+## preparePrint()
+```
+    function preparePrint(){
+        
+        let mainSmkElement = document.getElementById("smk-map-frame");
 
-printCheck()
+        // closing the expande element so it's not in the way for printing
+        let smkOverlayElements = mainSmkElement.getElementsByClassName("smk-overlay");
+        for (let element in smkOverlayElements){
+            if (!isNaN(element)){
+                let toolBarElements = smkOverlayElements[element].getElementsByClassName("smk-toolbar");
+                   let classElements = toolBarElements[0].getElementsByClassName("smk-tool smk-tool smk-print-tool smk-tool-active smk-tool-enabled");
+                   classElements[0].childNodes[0].click();
+                   break;
+            }
+        }
+        setTimeout(function(){
+            printCheck();
+        }, 500);
+    }
+```
+
+preparePrint's purpose is to call printCheck, but before that it's goal is to close Print Panel so it's not in the way of the eventual call to window.print().
+
+It does this by getting the mainSmkElement, finding the smk-overlay, looping through the smkOverlayElements until it gets to the smk-toolbar. From there it selects the print-tool by element class name and clicks on it. Then it calls set timeout to give the click function enough time to resolve before calling printCheck();
 
 
 
-preparePrint()
+
+
+## printCheck()
+
+```
+    function printCheck(){
+        let mainSmkElement = document.getElementById("smk-map-frame");
+        let isElasticPanelExpanded = true;
+        // making sure the element is closed so we can print
+        let smkOverlayElements = mainSmkElement.getElementsByClassName("smk-overlay");
+        for (let element in smkOverlayElements){
+            if (!isNaN(element)){
+                let toolBarElements = smkOverlayElements[element].getElementsByClassName("smk-sidepanel smk-expanded");
+                if (toolBarElements.length == 0){
+                    isElasticPanelExpanded = false;
+                    break; 
+                }
+            }
+        }
+        if (!isElasticPanelExpanded){
+            window.print();
+        }
+    }
+```
+
+
+Print check is similar to the below function, except it's reason to dig through elements is to make sure the side panel is closed before calling window.print().
+
+It does this by getting the smk-map-frame, then getting the smk-overlay, then digging through the elements of the overlay looking for the smk-sidepanel, then if it's closed by checking toolBarElements.length being equal to 0. At the end, if the panel was closed we call window.print.
+
 
 
 And then the code that runs on the panel being opened.
+
+```
+   PrintTool.prototype.afterInitialize.push( function ( smk ) {
+        var self = this
+        
+        smk.on( this.id, {
+            'activate': function () {
+
+            
+            if (pressed == false) {
+                
+            let map = SMK.MAP[1].$viewer.currentBasemap[0]._map;
+            L.control.browserPrint(
+                {
+                    title: 'Forest Health',
+                    closePopupsOnPrint: false,
+                    printModes: [
+                        L.control.browserPrint.mode.landscape("TABLOID VIEW", "tabloid"),
+                        "Portrait",
+                        L.control.browserPrint.mode.auto("Automatico", "B4"),
+                        L.control.browserPrint.mode.custom("Séléctionnez la zone", "B5")
+                    ],
+                    manualMode: false
+                }).addTo(map);
+
+            pressed = true
+            }
+
+
+            if ( !self.enabled ) return
+        
+            self.active = !self.active
+
+            }
+        } )
+
+    } )
+```
+
+For the most part this just handles the page being toggled open and closed, hence calling var self = this and then later the whole if (!self.enabled) return self.active = !self.active.
+
+The important part is that if pressed (a global variable set to false to start) is equal to false then we set up the browser print object and attach it to our SMK object. This is what allows us to call browser print elsewhere. There is also some customization of which each print mode means when it's called under printModes the definitions of which can be found on the leaflet browser print github page. closePopupsOnPrint is set to false because we want to see our labels when printing the page.
+
+Finally pressed is set to true so this only happens one time.
+
+And that's the print page, likely the simplest tool added to smk in this fork.
