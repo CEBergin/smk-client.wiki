@@ -29,7 +29,7 @@ Next we find the current co-ordinates and zoom-level so we can set them for the 
 
 The only thing left before handing back the completed jsonObjectHolder ready to be turned into a file for download is to call the function handleLeafletDrawingsAndGeoJSONLayers.
 
-###Handling Drawings
+### Handling Drawings
 
 Of course the last thing to do in this case is also the largest and most complicated. Unlike everything else we’ve done so far SMK had no previous knowledge of GeoJSON or Leaflet Drawings so we’ll be explicitly gathering this information directly from leaflet and transforming it back into GeoJSON.
 
@@ -37,7 +37,7 @@ Okay so handleLeafletDrawingsAndGeoJSONLayers opens and immediately passes off m
 
 So let’s head into fillDrawingsWithGeoJSON. fillDrawingsWithGeoJSON has an initial main loop through smk.$viewer.map.layers because it needs to identify what layers are GeoJSON or Leaftlet drawing layers as opposed to the other type of layers found in the map.
 
-###Handling Leaflet Drawings
+### Handling Leaflet Drawings
 
 If it finds a leaflet drawing it will go into getLeafletDrawing where it will handle the various leaflet shapes and return different types of leaflet drawing objects based on what it found. Once it has that it still needs to be converted into GeoJSON which is handled by “convertleafletDrawingToGeoJSON” which uses the GeoJOSNCreator class to create the shell of the GeoJSON, and then uses different conversion functions for each type of object to convert the latitude and longitudes. Otherwise it’s mostly copying over data into that GeoJSONCreator instance.
 
@@ -45,7 +45,7 @@ Now all that has to happen for each Leaflet drawing on the map, and the specific
 
 So great that’s Leaflet Drawings handled. Next the bigger process, processing GeoJSON.
 
-###Handling Imported GeoJSON 
+### Handling Imported GeoJSON 
 
 The rest of the considerable process of fillDrawingsWithGeoJSON involves dealing with with GeoJSON. The reason this part of the process is complicated is because GeoJSON can be nested. Most pieces of GeoJSON are a Feature, but a Feature can belong (and most do) to a Feature Collection with surrounds it. Feature Collections also contain Geometry Collections which are made up of separate pieces of Geometry. And these can all be nested within each other. 
 
@@ -54,7 +54,7 @@ If you’re unfamiliar with the structure of GeoJSON you might want to take a se
 It’s important to remember we’re trying to re-create GeoJSON here. GeoJSON was added to leaflet through an import and we need to re-create that GeoJSON precisely but leaflet doesn’t store any of this information as GeoJSON. Now part of the GeoJSON import into leaflet allows for some fields to be attached which helps us identify which GeoCollections or Feature Collections or MultiPolygons/Points/Lines these individual pieces came from.
 Worth noting that how points were handled shifted partways through development which is why points and multipoints are handled differently compared to all the other GeoJSON objects.
 
-###Geometry Collection Handling
+### Geometry Collection Handling
 
 So the first thing the system does is attempt to rebuild Geometry Collections by finding all pieces inside the system that have a Geometry Collection tag attached to their drawing. So we assemble every layer (except points and multipoints) that were originally part of a Geometry Collection.
 
@@ -64,7 +64,7 @@ Once this loop is finished we have an array (arrayOfGeometryCollections) that co
 
 While this loop is going on, anything that isn’t in a Geometry Collection (but not Points and MultiPoints as previously discussed, they’re special!) is being processed into GeoJSON via one of the most important functions in this whole process:  “retrieveExistingGeoJSONFromLeaflet” which can and does convert a leaflet map layer into a GeoJSON object.
 
-###Converting leaflet layers into GeoJSON
+### Converting leaflet layers into GeoJSON
 
 Converting Layers from GeoJSON is a function with two main sets of switches, depending on if the json is originally from a GeoCollection or not.
 In this case all our GeoCollection data is still being collected into an array so we’re only dealing with GeoJSON of the Non-GeoCollection and Non-Point/Multi Point.
@@ -74,23 +74,23 @@ Once this function finished it returns a rebuiltGeoJSON object containing all th
 
 Now that we’ve returned from converting the Non-GeoCollection and Non-Point/Multi Point layers into GeoJSON we still have two pieces left to deal with. The GeoCollections are all still being collected into an array at this point so we need to deal with the Point/MultiPoints.
 
-###Points and MultiPoints
+### Points and MultiPoints
 
 Points are easy. If we have an independent point we can just ship it off to retrieveExistingGeoJSONFromLeaflet and get a nice GeoJOSN point object back that we stuff into drawings.
 
 MultiPoints are more complicated than Points. Generally Multipoints need to be handled in a similar way to Geometry Collections in that way to need to create an array of MultiPoints, which is in turn filled up of arrays that only contain points from the same MultiPoint Collection. Once the loop has finished we’ll have all our layers that are from the same multipoint in an array together ready for processing.
 
-###Outside of the main layer processing loop
+### Outside of the main layer processing loop
 
 Now we’re outside of the mega loop that was handling all layers, distributing them amongst GeoCollections, MultiPoints, as well as turning simpler stuff directly into GeoJSON.
 
 Now currently our MultiPoints and GeoCollections are not GeoJSON, they’re just in arrays with other layers that have similar MultiPoint or Geocollection IDS.
 
-###Reassemble Multi Point
+### Reassemble Multi Point
 
 To transform our array of separate points from the same original Multipoint we pass our arrayOfMultiPoints into reassembleMultiPoints which will transform an element of that array back into a GeoJSON MultiPoint and then push it into our drawings. The transformation from layer to GeoJSON still does happen through retrieveExistingGeoJSONFromLeaflet, the data just had to be prepared correctly first.
 
-###Reassemble Geometry Collection
+### Reassemble Geometry Collection
 
 Now all our MultiPoint Collections are correctly reassembled into MultiPoint GeoJSON we need to do the same for the layers in the arrayOfGeometryCollections. In a loop each element of the arrayOfGeometryCollections is passed to “reassambleGeoJSONGeometryCollection” which will do some of the heavy lifting of recombing the Geometry Collection.
 
@@ -98,7 +98,7 @@ Inside ressembleGeoJSONGeometryCollection we’re only dealing with one set of l
 
 Once that finishes for each set of layers from each Geometry Collection or Geometry Collections are safely assembled.
 
-###Combining MultiPoints/Points and GeoCollections
+### Combining MultiPoints/Points and GeoCollections
 
 Next we need to account for the fact that some of these Multipoints/Points actually came from one of our existing Geometry Collections. To handle that we run “combineGeometryCollectionsAndPointsAndMultiPoints” which recombines the two by checking if the points or multi points had a geometry collection ID and then seeing if a Geometry Collection exists with that ID then recombining them.
 
@@ -110,13 +110,13 @@ The tricky part is that sometimes you’ve checked all the GeoCollectionsID comp
 
 The end result is that all Points/MultiPoints are inside GeoCollections, sometimes ones that were just generated for them.
 
-###Dealing with duplicates
+### Dealing with duplicates
 
 Because values were copied from drawings into their GeoJSON we now have duplicates. That’s why the last two steps used a duplicate of our drawings array so as not to fill it with duplicates unnecessarily. So the last thing we do is filter out the duplicates to ensure no copies get transferred to the main array.
 
 Now that’s the end of fillDrawingsWithGeoJSON which means we return back to handleLeafletDrawingsAndGeoJSONLayers but now we have all our layers as their correct GeoJSON. Well mostly. Still one type of GeoJSON left to handle but we needed everything else handled first.
 
-###GeoJSONFeature Collections
+### GeoJSONFeature Collections
 
 Next all our individual elements be they Geometry Collections or other loose features need to get wrapped up in the GeoJSON Feature Collections they may have originally come from. For that we loop through all our drawings adding them to a feature collection if they have one via “buildingAFeatureCollection.”
 
