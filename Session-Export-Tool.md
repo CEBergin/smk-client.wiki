@@ -3,8 +3,10 @@
 Alright, Session Export. This is a big one. If you were to look at the tool-sessionexport.js you might be forgiven for thinking this is a simple process. Hey it’s only like eighty-something lines.  The problem being that much of the session export functionality is required by other tools to create a map-config file that they can immediately use.
 
 Hence most of the Session Export functionality is actually within util.js from around line 760 with the big 
-“//////////////////////////////////SMK EXPORT FUNCTIONALITY///////////////////////////////////” title letting you know where all the useful functions start all the way down to around line 2000 where you get the notice below:
-“//////////////////////// END OF SMK SESSION EXPORT FUNCTIONALITY ///////////////////////////”
+
+“//////////////////////////////SMK EXPORT FUNCTIONALITY///////////////////////////////” 
+title letting you know where all the useful functions start all the way down to around line 2000 where you get the notice below:
+“///////////////////// END OF SMK SESSION EXPORT FUNCTIONALITY //////////////////////”
 
 So that’s a lot of information and functions that are reasonably complex. So the plan here is to describe in a high level way how Session Export works by walking you through the various function calls (and it may not be a bad idea here to follow along with a debugger putting break points in various functions so you see how it works.) and giving you an idea of how the information is collected from SMK and packaged into a map-config file.
 
