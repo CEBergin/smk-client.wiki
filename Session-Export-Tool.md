@@ -12,9 +12,9 @@ title letting you know where all the useful functions start all the way down to 
 
 So that’s a lot of information and functions that are reasonably complex. So the plan here is to describe in a high level way how Session Export works by walking you through the various function calls (and it may not be a bad idea here to follow along with a debugger putting break points in various functions so you see how it works.) and giving you an idea of how the information is collected from SMK and packaged into a map-config file.
 
-Once I’ve discussed the high level information flow, then I’ll go into detail describing how each individual function operates in case you’re attempting to change something later.
+Once I’ve discussed the data flow, then I’ll go into detail describing how each individual function operates in case you’re attempting to change something later.
 
-## High Level Information Flow
+## Data Flow
 
 Creating a map-config file
 Session Export starts in tool-sessionexport.js when a user clicks on the session-export button in the toolbar. That button being clicked calls the function “createJsonLink()” passing in the current SMK.MAP[1] object which contains all the needed information for a map-export.
