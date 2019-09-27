@@ -235,9 +235,283 @@ Style: A style object structured like:
 These style objects are attached to all GeoJSON layers as they were created when the GeoJSON as imported into the system. Having a style in properties is part of the evidence of being originally a GeoJSON import rather than a leaflet drawing.
 Radius: It's the radius, only used for Leaflet circles.
 FeatureCollectionTime: The time when a given Feature Collection was created, used to differentiate between two Feature Collections as only one can be added at a time.
+MultiPointID: Used to tell which MultiPoint a given point came from, as once they're added to leaflet they're no longer associated as a multi point just multiple points.
+GeometryCollectionIDPointAndMultiPoint: Points and Multipoints are handled differently compared to most other types of GeoJSON and therefore need their own Geometry Collection ID.
+GeometryCollectionHour: Used to tell apart GeometryCollections added at different times.
+
+getGeoJSONObjectWithStyle:  Just creates a geoJSON string, parses it, then assigns all the values that were passed in on class instantiation.
+
+
+### rebuildMapWithSessionExportJSONObject
+
+```
+//fetches the current state from copyIntoJSONObject, then rebuilds the map with that information
+    // essentially rebuilds the map exactly as it is, but integrates added layers into the smk tools by re-initing
+    rebuildMapWithSessionExportJSONObject: function ( smk ){
+        let mapConfigJSON = this.copyIntoJSONObject(smk);
+        
+        mapConfigJSON = JSON.parse(JSON.stringify(mapConfigJSON));
+        
+        this.rebuildSMKMAP(mapConfigJSON);
+        
+
+    },
+
+
+```
+ Simple function, creates a map-config.json file from copyIntoJSONObject, JSON.stringify then JSON.parse to make sure we've done a deep copy, then call the rebuildSMKMAP function with the mapConfig.JSON
 
 
 
+
+### createSMKJSONObject
+
+```
+
+   // creates a JSON object using the same structure as the eventual format as a map-config file
+    createSMKJSONObject : function() {
+        let smkJSONHolder = {
+                "lmfId": null,
+                "lmfRevision" : null,
+                "version" : null,
+                "name": null,
+                "project": null,
+                "createdBy" : null,
+                "createdDate" : null,
+                "modifiedBy" : null, 
+                "modifiedDate" : null,
+                "published": null,
+                "surround": {
+                    "type": null,
+                    "title": null,
+                    "imageSrc": null
+                },
+                "viewer": {
+                    "type": null,
+                    "location": {
+                        "extent": [],
+                        "center": [],
+                        "zoom": null
+                    },
+                "baseMap" : null,
+                "activeTool" : null,
+                "clusterOption": {
+                    "showCoverageOnHover": null
+                },
+                "device": null,
+                "themes": [],
+                "deviceAutoBreakpoint": null,
+                "panelWidth": null
+            },
+            "layers": [ 
+                {}
+
+            ],
+            "tools": [
+                {}
+            ],
+            "_id": null,
+            "_rev": null,
+            "drawings": [
+            ]
+            }
+            return smkJSONHolder
+    },
+
+```
+
+This just recreates the structure of the map-config.json file to be filled later. Returns it. Nothing tricky here. Sorry.
+
+### checkForContent
+
+```
+
+    //check if the passed object has tooltip, if it does it has content to be returned
+    checkForContent: function( obj) {
+        let content = null
+        if ( obj._tooltip ) {
+            content = obj._tooltip._content;
+        }
+        return content;
+    },
+
+
+```
+
+Another easy one, just seeing if our object has a tooltip, if it does get the content of the tooltip and return it. Don't worry, there are some weird ones in here eventually.
+
+
+### copyFromsmk
+
+```
+
+   // copy over the current values from smk into our json object holder
+    copyFromsmk: function( jsonObjectHolder, smk) {
+
+        
+
+        if ( jsonObjectHolder.hasOwnProperty("lmfId")  && smk.hasOwnProperty('lmfId')){
+            //////console.log ("both have a lmfid property")
+            jsonObjectHolder.lmfId = smk.lmfId;
+        }
+        if ( jsonObjectHolder.hasOwnProperty("lmfRevision")  && smk.hasOwnProperty('lmfRevision')){
+            //////console.log ("both have a lmfRevision property")
+            jsonObjectHolder.lmfRevision = smk.lmfRevision;
+        }
+        if ( jsonObjectHolder.hasOwnProperty("version")  && smk.hasOwnProperty('version')){
+            //////console.log ("both have a version property")
+            jsonObjectHolder.version = smk.version;
+        }
+        if ( jsonObjectHolder.hasOwnProperty("name")  && smk.hasOwnProperty('name')){
+            //////console.log ("both have a name property")
+            jsonObjectHolder.name = smk.name;
+        }
+        if ( jsonObjectHolder.hasOwnProperty("project")  && smk.hasOwnProperty('project')){
+            //////console.log ("both have a project property")
+            jsonObjectHolder.project = smk.project;
+        }
+        if ( jsonObjectHolder.hasOwnProperty("createdBy")  && smk.hasOwnProperty('createdBy')){
+            //////console.log ("both have a createdBy property")
+            jsonObjectHolder.createdBy = smk.createdBy;
+        }
+        if ( jsonObjectHolder.hasOwnProperty("createdDate")  && smk.hasOwnProperty('createdDate')){
+            //////console.log ("both have a createdDate property")
+            jsonObjectHolder.createdDate = smk.createdDate;
+        }
+        if ( jsonObjectHolder.hasOwnProperty("modifiedBy")  && smk.hasOwnProperty('modifiedBy')){
+            //////console.log ("both have a modifiedBy property")
+            jsonObjectHolder.modifiedBy = smk.modifiedBy;
+        }
+        if ( jsonObjectHolder.hasOwnProperty("modifiedDate")  && smk.hasOwnProperty('modifiedDate')){
+            //////console.log ("both have a modifiedDate property")
+            jsonObjectHolder.modifiedDate = smk.modifiedDate;
+        }
+        if ( jsonObjectHolder.hasOwnProperty("published")  && smk.hasOwnProperty('published')){
+            //////console.log ("both have a published property")
+            jsonObjectHolder.published = smk.published;
+        }
+        if ( jsonObjectHolder.hasOwnProperty("surround")  && smk.hasOwnProperty('surround')){
+            //////console.log ("both have a surround property")
+            jsonObjectHolder.surround = smk.surround;
+        }
+        if ( jsonObjectHolder.hasOwnProperty("viewer")  && smk.hasOwnProperty('viewer')){
+            jsonObjectHolder.viewer = JSON.parse(JSON.stringify(smk.viewer));  //
+            
+            // handle basemap
+            let baseMap;
+            if ( smk.$viewer.currentBasemap[0]._url.includes("World_Topo_Map")) {
+                baseMap = "Topographic"; 
+            }
+            if ( smk.$viewer.currentBasemap[0]._url.includes("World_Street_Map")) {
+                baseMap = "Streets";
+            }
+            if ( smk.$viewer.currentBasemap[0]._url.includes("World_Imagery")) {
+                baseMap = "Imagery";
+                
+            }
+            if ( smk.$viewer.currentBasemap[0]._url.includes("World_Ocean_Base")) {
+                baseMap = "Oceans";
+                
+            }
+            if ( smk.$viewer.currentBasemap[0]._url.includes("NatGeo_World_Map")) {
+                baseMap = "NationalGeographic";
+                
+            }
+            if ( smk.$viewer.currentBasemap[0]._url.includes("World_Dark_Gray_Base")) {
+                baseMap = "DarkGray";
+                
+            }
+            if ( smk.$viewer.currentBasemap[0]._url.includes("World_Light_Gray_Base")) {
+                baseMap = "Gray";
+                
+            }
+            jsonObjectHolder.viewer.baseMap = baseMap;
+        }
+        if ( jsonObjectHolder.hasOwnProperty("layers")  && smk.hasOwnProperty('layers')){
+            //////console.log ("both have a layers property")
+            jsonObjectHolder.layers = JSON.parse(JSON.stringify(smk.layers)); //
+        }
+        if ( jsonObjectHolder.hasOwnProperty("tools")  && smk.hasOwnProperty("tools")){
+            //////console.log ("both have a tools property")
+            jsonObjectHolder.tools = JSON.parse(JSON.stringify(smk.tools)); //
+        }
+        if ( jsonObjectHolder.hasOwnProperty("_id")  && smk.hasOwnProperty('_id')){
+            //////console.log ("both have a _id property")
+            jsonObjectHolder._id = smk._id;
+        }
+        if ( jsonObjectHolder.hasOwnProperty("_rev")  && smk.hasOwnProperty('_rev')){
+            //////console.log ("both have a _rev property")
+            jsonObjectHolder._rev = smk._rev;
+        }
+        return jsonObjectHolder
+    },
+
+```
+
+Most of this is straightforward property filling, if we have a property in SMK and our jsonObjectHolder we fill our jsonObjectHolder with that value. The main exception is where we go to copy over the smk.viewer we want a deep copy rather than a shallow copy so we use the old JSON.parse/JSON.stringify combo. We also do that for layers, and tools. Basically anything with some content that may be modified later. Especially when we rebuild the map.
+
+### recursiveToggleDisplayOff
+
+
+```
+
+    //jsonObjectHolder.tools[tool].display
+    //turns off every display element so it can be compared to their current state and turned on again if necessary
+    recursiveToggleDisplayOff: function (  displayArray ){
+
+        for ( let displayItem in displayArray){
+            displayArray[displayItem].isVisible = false;
+            if (typeof displayArray[displayItem].isExpanded != "undefined" && displayArray[displayItem].items > 0){
+                displayArray[displayItem].items = this.recursiveToggleDisplayOff(displayArray[displayItem].items)
+            }
+        return displayArray;
+        }
+    },
+
+```
+This iterates through all the layers in the display array checking their visibility to turn them all off.
+
+displayArray: is all the layers in the layer tool display array. (In map-config if you look at the tools section, the layers tool in particular has a display value, that display value is an array with all the layers in it.)
+
+isExpanded: used to check if the layer has subitems, if isExpanded is not undefined then it has sublayers
+
+Returns the display array.
+
+
+### recursiveSetDisplayVisibility
+
+```
+
+    // matches every item in the toolArray with items in the itemVisibilityArray, and assigns the visibility status of itemVisibility array to toolArray
+    recursiveSetDisplayVisibility: function (toolArray, itemVisibilityArray){
+        for (let  tool in toolArray){
+            for (let item in itemVisibilityArray){
+                if (toolArray[tool].id == itemVisibilityArray[item].id){
+                    toolArray[tool].isVisible = itemVisibilityArray[item].isActuallyVisible;
+
+                    if ( typeof toolArray[tool].isExpanded != "undefined" && typeof itemVisibilityArray[item].isExpanded != "undefined"){
+                        toolArray[tool].isExpanded = itemVisibilityArray[item].isExpanded;
+                    }
+                    if (typeof toolArray[tool].items  != "undefined" && toolArray[tool].items.length > 0 && typeof itemVisibilityArray[item].items !="undefined" && itemVisibilityArray[item].items.length > 1){
+                        toolArray[tool].items = this.recursiveSetDisplayVisibility(toolArray[tool].items, itemVisibilityArray[item].items );
+                    }
+                }
+            }
+        }
+        return toolArray;
+    },
+
+```
+A similar function to the one above, albeit more complicated because it checks the status of the tool to see if it's supposed to be visible or not, and then assigns the visibility based on that.
+
+toolArray: same as display array, the tools currently in the display array of the layer tool
+itemVisibilityArray: different, uses the root visibility to see if an item is currently visible
+The two above items do use the same id values, so they can be matched.
+isActualylVisible: the current up to date status of the visibility of an item
+isExpanded: is used to see if both are folders (though if ID's match they should be) and then can be used to set isExpanded for the folder (so if it's open in the application it'll be set to open in the map-config)
+Finally visibility is set, recursively.
+
+Returns the toolArray.
 
 
 
