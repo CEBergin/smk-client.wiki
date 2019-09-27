@@ -135,6 +135,10 @@ And that’s it, that’s the data flow process to create a map-config.json file
 
 ## Individual Session Export Functions In-Depth
 
+I'll start with the one function in sessionexport.js but then we're going to be moving to around line 760 in util.js, right after the whole /////////SMK EXPORT FUNCTIONALITY////////// line.
+
+I'm going to go in the order the functions appear NOT the order they're called in, refer to the data flow section for that.
+
 
 ### createJsonLink
     function createJsonLink ( smk ) {
@@ -149,6 +153,92 @@ And that’s it, that’s the data flow process to create a map-config.json file
     }
 
 createJsonLink ( smk ) takes in an SMK Object, calls SMK.UTIL.copyIntoJSONObject( smk ) while passing smk and turns the result of that(JSON) into a blob. From there it creates an element, creates a url for the blob and adds it to an href. The file name is created via the a.download value. Then the element is clicked via a dispatchEvent downloading the file.
+
+
+### GeoJSONCreator class
+
+
+```
+
+    // returns a nice geoJSON object with or without styles
+    GeoJSONcreator: class  {
+
+        //feature collection time is the time that the feature collection was created, used to group parts of feature collections that are seperated back together
+        // multiPointID is used to put back together multi points that get seperated
+        // geometryCollectionIDAndMultiPoint is used to put points and multi points back into their respective geocollections
+        // geometryCollection hour is used in tandem with geometryCollectionIDAndMultiPoint to reassmble multi points and points with their geo collections
+        
+        constructor(mainType,  geometryType, coordinates, propertyName, propertyContent, propertyStyle, radius, featureCollectionTime, multiPointID, geometryCollectionIDPointAndMultiPoint, geometryCollectionHour ){
+            this.mainType = mainType;
+            this.geometryType = geometryType;
+            this.coordinates = coordinates;
+            this.name = propertyName;
+            this.content = propertyContent;
+            this.style = propertyStyle;
+            this.radius = radius;
+            this.featureCollectionTime = featureCollectionTime;
+            this.multiPointID = multiPointID;
+            this.geometryCollectionIDPointAndMultiPoint = geometryCollectionIDPointAndMultiPoint;
+            this.geometryCollectionHour = geometryCollectionHour;
+        }
+
+
+        getGeoJSONObjectWithStyle(){
+            let geoJSON = '{"type": "","geometry": {"type": "","coordinates": ""}, "properties": { "name" : "", "content": "", "style" : "", "radius" : "", "featureCollectionTime": null, "multiPointID": null, "geometryCollectionIDPointAndMultiPoint": null, "geometryCollectionHour": null } }';
+            geoJSON = JSON.parse(geoJSON);
+
+            geoJSON.type = this.mainType;
+            geoJSON.geometry.type = this.geometryType;
+            geoJSON.geometry.coordinates = this.coordinates;
+            geoJSON.properties.name = this.name;
+            geoJSON.properties.content = this.content;
+            geoJSON.properties.style = this.style;
+            geoJSON.properties.radius = this.radius;
+            geoJSON.properties.featureCollectionTime = this.featureCollectionTime;
+            geoJSON.properties.multiPointID = this.multiPointID;
+            geoJSON.properties.geometryCollectionIDPointAndMultiPoint = this.geometryCollectionIDPointAndMultiPoint;
+            geoJSON.properties.geometryCollectionHour = this.geometryCollectionHour;
+            
+            return geoJSON;
+        }
+
+    },
+
+
+```
+The constructor creates all the needed types for our GeoJSON objects to be created with the relevant information to handle them layer.
+mainType: What type of GeoJSON the layer was originally. EG Feature, GeoCollection, Feature Collection
+geometryType: What type the geometry was Point/MultiPoint, LineString/MultiLineString, Polygon/MultiPolygon, and GeometryCollection.
+Coordinates: The Coordinates of a GeoJSON Geometry as Longitude, Latitude.
+Name: The type of geometry, but either GeoJSON or from Leaflet. If from Leaflet we'll be using leaflet names like Circle or Marker here instead of GeoJSON types.
+Content: Refers to any text information attached to the GeoJSON, usually from tool-label.
+Style: A style object structured like:
+
+```
+                  "style": {
+                    "color": "#0066ff",
+                    "weight": 3,
+                    "opacity": 0.65,
+                    "stroke": true,
+                    "strokeWidth": 3,
+                    "fill": true,
+                    "lineCap": "round",
+                    "lineJoin": "bevel",
+                    "dashArray": null,
+                    "dashOffset": null,
+                    "fillColor": "#0066ff",
+                    "fillOpacity": 0.2,
+                    "fillRule": "evenodd"
+                  },
+
+```
+These style objects are attached to all GeoJSON layers as they were created when the GeoJSON as imported into the system. Having a style in properties is part of the evidence of being originally a GeoJSON import rather than a leaflet drawing.
+Radius: It's the radius, only used for Leaflet circles.
+FeatureCollectionTime: The time when a given Feature Collection was created, used to differentiate between two Feature Collections as only one can be added at a time.
+
+
+
+
 
 
 ### copyIntoJSONObject
