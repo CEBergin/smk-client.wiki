@@ -2,6 +2,13 @@
 
 The print tool adds simple printing functionality to SMK.
 
+## Brief Overview
+
+The print tool makes use of a Leaflet Print library called [Leaflet Browser Print](https://github.com/Igor-Vladyka/leaflet.browser.print). It offers some simple printing solutions by automatically picking up non-arcGIS layers on the map. And then calling browser print after adjusting the printing image.
+
+We've also provided straight window.print functionality to cover corner cases while Print is being improved.
+
+
 
 ## Adding the Print Tool to your Map-Config.json file
 ```
