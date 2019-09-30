@@ -1782,3 +1782,166 @@ This is a relatively simple function that converts our layers that were not orig
     },
 ```
 
+This function works by checking the leafletDrawingObject's type, then running SMK.UTIL.GeoJSONcreator which takes the relevant information and then turning that into GeoJSON via the getGeoJSONObjectWithStyle function. Then returning GeoJSON.
+
+If you need more information on the GeoJSONcreator class this page has an entry on it.
+
+
+### convertLeafletLatLngArrayToGeoJSONStandard
+
+For a standard function this didn't get used as often as I was hoping, seems like almost every type needed it's own version. This is designed to work on reversing the standard latlngs by finding the longitude and pushing it into the ConvertedLNGLAT arrays first slot, then the latitude into the second spot their by reversing their order.
+
+```
+
+    //leaflet does lat, then lng, everything else is lng then lat
+    // for multiple points
+    convertLeafletLatLngArrayToGeoJSONStandard: function ( latlngs ) {
+        let convertedLNGLATS = [];
+        
+        //for points that don't have an array of latlngs and just have one
+        
+        // in this case there are multiple to look for
+        for (let latlng in latlngs){
+            let convertedLNGLAT = [];
+            convertedLNGLAT.push(latlngs[latlng].lng);
+            convertedLNGLAT.push(latlngs[latlng].lat);
+            convertedLNGLATS.push(convertedLNGLAT);
+            
+        }
+        return convertedLNGLATS;
+    
+    },
+
+```
+
+### convertLeafletLatLngToGeoJSONStandard
+
+Same as above but for objects with only a single latitude and longitude.
+
+```
+    //leaflet does lat, then lng, everything else is lng then lat
+    //for a single point
+    convertLeafletLatLngToGeoJSONStandard: function ( latlng ) {
+        let convertedLNGLATS = [];
+        
+        //for points that don't have an array of latlngs and just have one
+        
+        convertedLNGLATS.push(latlng.latlng.lng);
+        convertedLNGLATS.push(latlng.latlng.lat);
+
+        return convertedLNGLATS;
+    },
+
+```
+
+
+### convertLeafletLatLngToGeoJSONPointAndMultiPoints
+
+Very similar to the above but has some slight differences depending on if point or multi point. Well mostly just if multipoint because they need an outer array to keep them seperate from the other points.
+
+
+```
+    //leaflet does lat, then lng, everything else is lng then lat
+    //for a single point
+    convertLeafletLatLngToGeoJSONPointAndMultiPoints: function ( latlng, type ) {
+        let convertedLNGLATS = [];
+        if (type == "Point") {
+        
+        
+        //for points that don't have an array of latlngs and just have one
+        
+        convertedLNGLATS.push(latlng.lng);
+        convertedLNGLATS.push(latlng.lat);
+
+        } else if (type == "MultiPoint"){
+        
+        //for points that don't have an array of latlngs and just have one
+        
+        convertedLNGLATS.push(latlng.lng);
+        convertedLNGLATS.push(latlng.lat);
+        let outerArray = []
+        outerArray.push(convertedLNGLATS)
+        return outerArray
+        }
+
+        return convertedLNGLATS;
+    },
+```
+
+So if it's a point it's handled identically to the previous function. If it's a Multi Point it's handled the same as the previous function, but then we create an array to nest it inside of.
+
+
+### getLeaftletDrawing
+
+This function differentiates between the different types of smk drawings that are possible. Returning a drawing object with the relevant information attached.
+
+```
+    getLeaftletDrawing: function (drawing, smk) {
+
+         // handle the export of circles created in leaflet here
+        if (smk.$viewer.map._layers[drawing]._mRadius && smk.$viewer.map._layers[drawing]._latlng  ) {
+            ////console.log("_mRadius exists and is: ", smk.$viewer.map._layers[drawing]._mRadius)
+            
+
+            let radius = smk.$viewer.map._layers[drawing]._mRadius;
+            ////console.log(radius)
+            ////console.log("_latling exists and is: ", smk.$viewer.map._layers[drawing]._latlng)
+            let latlng = smk.$viewer.map._layers[drawing]._latlng;
+            //checking for _content which would be there if a tooltip had occured
+            let content = this.checkForContent( smk.$viewer.map._layers[drawing] );
+            let circleObj = { type: "circle", latlng, radius, content};
+
+            return circleObj;
+
+        // handle support for lines and polygons
+        } else if (smk.$viewer.map._layers[drawing]._latlngs && smk.$viewer.map._layers[drawing]._path ) {
+            if ( smk.$viewer.map._layers[drawing]._path.attributes[6].nodeValue == "none") {
+                // handle retriveing the latlangs needed for making a line, and give it the type of "line"
+                ////console.log("This is a line!")
+                ////console.log("_latlngs exists and is: ", smk.$viewer.map._layers[drawing]._latlngs)
+                let latlngs = smk.$viewer.map._layers[drawing]._latlngs;
+                //checking for _content which would be there if a tooltip had occured
+                let content = this.checkForContent( smk.$viewer.map._layers[drawing] );
+                
+                let lineObj = { type: "line", latlngs, content };
+                return lineObj;
+
+                
+            } else { //if nodeValue is not "none" then it's a polygon
+                ////console.log("This is a polygon")
+                ////console.log("_latlngs exists and is: ", smk.$viewer.map._layers[drawing]._latlngs)
+                let latlngs = smk.$viewer.map._layers[drawing]._latlngs;
+                //checking for _content which would be there if a tooltip had occured
+                let content = this.checkForContent( smk.$viewer.map._layers[drawing] );
+                
+                
+                let polygonObj = { type: "polygon", latlngs, content};
+                return polygonObj;
+                
+            }
+          
+            // handle exporting of markers
+        } else if (smk.$viewer.map._layers[drawing]._icon && smk.$viewer.map._layers[drawing]._latlng && smk.$viewer.map._layers[drawing]._shadow  ) {
+            let latlng = smk.$viewer.map._layers[drawing]._latlng;
+            //checking for _content which would be there if a tooltip had occured
+            let content = this.checkForContent( smk.$viewer.map._layers[drawing] );
+            let markerObj = { type: "marker", latlng, content  };
+            return markerObj;
+            
+
+        }
+
+    },
+
+```
+
+The criteria used to differentiate between leaflet drawings can see arcane at times, but often these are the few features or properties that are always different beween the types. For example, only circles hae an _mRadius property so if it has that, we know it's a circle. (they also only have a single _latlng representing their center point).
+
+Once we know we have a circle we just need to grab the data we'll need for the object like it's radius, latitude and longitude, and any content that may be attached. Content being text content that is added to the object after creation.
+
+Lines and polygons always have ._latlngs (note the s on the end) and ._path value, but they have a simlar value assignment. If it wasn't a line then it was a Polygon.
+
+Finally markers have a _latlng like circles, but they also have a _shadow property to differentiate them. The assignment is the same as the others however.
+
+
+Okay, that's all the functions relevant to session export. Hope this was helpful.
