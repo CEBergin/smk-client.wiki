@@ -1499,3 +1499,188 @@ This creates the shell to hold all the GeometryCollection Layers in one place.
 This function just creates a shell to hold Geometry Collection Layers that are from the same Geometry Collection and place inside that shell the first shell beloning to this Geometry Collection. These layers are not GeoJSON yet, they're just leaflet layer data being stored together to eventually be reconstructed.
  
 
+
+### retrieveExistingGeoJSONFromLeaflet
+
+This function is ultimately the place all those layers we know were GeoJSON come to get translated into GeoJSON objects. It has two different tracks depending on if the incomming information was from a Geometry Collection or not, and then inside each track are individual switches for each GeoJSON Feature Type.
+
+The reason this section is so wide is that the GeoJSON is created by passing relevant data to SMK.UTIL.GeoJSONcreator which first builds the object with all the information needed to build the GeoJSON, then turning it into GeoJSON by calling the .getGeoJSONObjectWithStyle() function.
+
+Different GeoJSON types tend to have different needs when being build, and you can see the difference depending which type of GeoJSON has more null values. In general Points and MultiPoints tend to need more information than anything else to handle correctly.
+
+Anyways, the code:
+```
+
+// retrieves actual json data from the information leaflet has in smk.$viewer.map._layers and returns a GeoJSON object
+    retrieveExistingGeoJSONFromLeaflet: function ( geoJSONFromLeaflet ){
+        let rebuiltGeoJSON = null;
+        let geoJSONObject = null;
+        let toolTipInfo = null;
+
+        if (typeof geoJSONFromLeaflet._tooltip != "undefined" && geoJSONFromLeaflet._tooltip != null){
+            toolTipInfo = geoJSONFromLeaflet._tooltip._content;
+        }
+        
+        //console.log("The passed in object is: ", geoJSONFromLeaflet )
+        //console.log("The styling for this object is: ", geoJSONFromLeaflet.options.style);
+        //console.log("The co-ords for imported geoJson layers is: ", geoJSONFromLeaflet._latlngs);
+        // if the object we're coming from is a GeometryCollection we want to base the switch on it's subtype rather than original type
+        if ( geoJSONFromLeaflet.options.originalGeoJSONType == "GeometryCollection"){
+            switch(geoJSONFromLeaflet.options.geoCollectionSubType) {
+                case "Point":
+                    geoJSONObject = new SMK.UTIL.GeoJSONcreator("Feature", "Point", this.convertLeafletLatLngToGeoJSONPointAndMultiPoints(geoJSONFromLeaflet._latlng, "Point"), "Point", toolTipInfo, geoJSONFromLeaflet.options.style, null, geoJSONFromLeaflet.options.featureCollectionTime, null,  geoJSONFromLeaflet.options.creationID, geoJSONFromLeaflet.options.geoCollectionHour)
+                    rebuiltGeoJSON = geoJSONObject.getGeoJSONObjectWithStyle();
+                    break;
+                case "LineString":
+                    geoJSONObject = new SMK.UTIL.GeoJSONcreator("Feature", "LineString", this.convertLeafletLatLngArrayToGeoJSONStandard(geoJSONFromLeaflet._latlngs), "LineString", toolTipInfo, geoJSONFromLeaflet.options.style, null, geoJSONFromLeaflet.options.featureCollectionTime, null, null, null)
+                    rebuiltGeoJSON = geoJSONObject.getGeoJSONObjectWithStyle();
+                    break;
+                case "Polygon":
+                    geoJSONObject = new SMK.UTIL.GeoJSONcreator("Feature", "Polygon", this.convertLeafletLatLngArrayToGeoJSONStandardForPolygons(geoJSONFromLeaflet._latlngs), "Polygon", toolTipInfo, geoJSONFromLeaflet.options.style, null, geoJSONFromLeaflet.options.featureCollectionTime, null, null, null)
+                    rebuiltGeoJSON = geoJSONObject.getGeoJSONObjectWithStyle();
+                    break;
+                case "MultiPoint":
+                    geoJSONObject = new SMK.UTIL.GeoJSONcreator("Feature", "MultiPoint", this.convertLeafletLatLngToGeoJSONPointAndMultiPoints(geoJSONFromLeaflet._latlng, "MultiPoint"), "MultiPoint", toolTipInfo, geoJSONFromLeaflet.options.style, null, geoJSONFromLeaflet.options.featureCollectionTime, geoJSONFromLeaflet.options.id, geoJSONFromLeaflet.options.creationID, geoJSONFromLeaflet.options.geoCollectionHour)
+                    rebuiltGeoJSON = geoJSONObject.getGeoJSONObjectWithStyle();
+                    break;
+                case "MultiLineString":
+                    geoJSONObject = new SMK.UTIL.GeoJSONcreator("Feature", "MultiLineString", this.convertLatLngArrayToGeoJSONStandardForMultiLineStrings(geoJSONFromLeaflet._latlngs), "MultiLineString", toolTipInfo, geoJSONFromLeaflet.options.style, null, geoJSONFromLeaflet.options.featureCollectionTime, null, null, null)
+                    rebuiltGeoJSON = geoJSONObject.getGeoJSONObjectWithStyle();
+                    break;
+                case "MultiPolygon":
+                    geoJSONObject = new SMK.UTIL.GeoJSONcreator("Feature", "MultiPolygon", this.convertLatLngArrayToGeoJSONStandardForMultiPolygons(geoJSONFromLeaflet._latlngs), "MultiPolygon", toolTipInfo, geoJSONFromLeaflet.options.style, null, geoJSONFromLeaflet.options.featureCollectionTime, null, null, null)
+                    rebuiltGeoJSON = geoJSONObject.getGeoJSONObjectWithStyle();
+                    break;
+                default:
+                    console.log("Not one of the defaults")  
+            }
+        } else {
+            switch(geoJSONFromLeaflet.options.originalGeoJSONType) {
+                case "Point":
+                    geoJSONObject = new SMK.UTIL.GeoJSONcreator("Feature", "Point", this.convertLeafletLatLngToGeoJSONPointAndMultiPoints(geoJSONFromLeaflet._latlng, "Point"), "Point", toolTipInfo, geoJSONFromLeaflet.options.style, null, geoJSONFromLeaflet.options.featureCollectionTime, null, geoJSONFromLeaflet.options.creationID, geoJSONFromLeaflet.options.geoCollectionHour)
+                    rebuiltGeoJSON = geoJSONObject.getGeoJSONObjectWithStyle();
+                    break;
+                case "LineString":
+                    geoJSONObject = new SMK.UTIL.GeoJSONcreator("Feature", "LineString", this.convertLeafletLatLngArrayToGeoJSONStandard(geoJSONFromLeaflet._latlngs), "LineString", toolTipInfo, geoJSONFromLeaflet.options.style, null, geoJSONFromLeaflet.options.featureCollectionTime, null, null, null)
+                    rebuiltGeoJSON = geoJSONObject.getGeoJSONObjectWithStyle();
+                    break;
+                case "Polygon":
+                    geoJSONObject = new SMK.UTIL.GeoJSONcreator("Feature", "Polygon", this.convertLeafletLatLngArrayToGeoJSONStandardForPolygons(geoJSONFromLeaflet._latlngs), "Polygon", toolTipInfo, geoJSONFromLeaflet.options.style, null, geoJSONFromLeaflet.options.featureCollectionTime, null, null, null)
+                    rebuiltGeoJSON = geoJSONObject.getGeoJSONObjectWithStyle();
+                    break;
+                case "MultiPoint":
+                    geoJSONObject = new SMK.UTIL.GeoJSONcreator("Feature", "MultiPoint", this.convertLeafletLatLngToGeoJSONPointAndMultiPoints(geoJSONFromLeaflet._latlng ,"MultiPoint"), "MultiPoint", toolTipInfo, geoJSONFromLeaflet.options.style, null, geoJSONFromLeaflet.options.featureCollectionTime, geoJSONFromLeaflet.options.id, geoJSONFromLeaflet.options.creationID, geoJSONFromLeaflet.options.geoCollectionHour)
+                    rebuiltGeoJSON = geoJSONObject.getGeoJSONObjectWithStyle();
+                    break;
+                case "MultiLineString":
+                    geoJSONObject = new SMK.UTIL.GeoJSONcreator("Feature", "MultiLineString", this.convertLatLngArrayToGeoJSONStandardForMultiLineStrings(geoJSONFromLeaflet._latlngs), "MultiLineString", toolTipInfo, geoJSONFromLeaflet.options.style, null, geoJSONFromLeaflet.options.featureCollectionTime, null, null, null)
+                    rebuiltGeoJSON = geoJSONObject.getGeoJSONObjectWithStyle();
+                    break;
+                case "MultiPolygon":
+                    geoJSONObject = new SMK.UTIL.GeoJSONcreator("Feature", "MultiPolygon", this.convertLatLngArrayToGeoJSONStandardForMultiPolygons(geoJSONFromLeaflet._latlngs), "MultiPolygon", toolTipInfo, geoJSONFromLeaflet.options.style, null, geoJSONFromLeaflet.options.featureCollectionTime, null, null, null)
+                    rebuiltGeoJSON = geoJSONObject.getGeoJSONObjectWithStyle();
+                    break;
+                default:
+                    console.log("Not one of the defaults")  
+            }
+        }
+        return rebuiltGeoJSON
+    },
+
+```
+
+
+So the first thing we do, is see if we have any tooltip information, because if we do we want to save that as toolTipInfo, so the GeoJSON can be created with that content information later. 
+
+The difference between Geometry Collections and regular GeoJSON is largely just where you're looking for the layer infomation.
+
+For any given case, there will be multiple values being passed into the GeoJSONCreator. If you need more details on what those do the individual vlaues are covered on the section on the GeoJSONCreator.
+
+All of them need a function to convert their Latitude and Longitude as Leaflet tends to reverse the order of Latitude and Longitude compared to other sources like GeoJSON.
+
+
+### convertLeafletLatLngArrayToGeoJSONStandardForPolygons
+
+So we're nearly at the end here, but there are many types of Latitude Longitude conversion to handle before we get there. This is one of them, and generally the point is just to reverse the order, but as sometimes the lat/lng's are relatively deep inside the object they can be tricky to get to.
+
+```
+
+       //leaflet does lat, then lng, everything else is lng then lat
+    // for multiple points
+    convertLeafletLatLngArrayToGeoJSONStandardForPolygons: function ( latlngs ) {
+        
+        let holdingArray = [];
+        let firstPoint = null;
+        
+        //for points that don't have an array of latlngs and just have one
+        
+        // in this case there are multiple to look for
+
+        for (let outerArr in latlngs){
+            let convertedLNGLATS = [];
+            for (let latlng in latlngs[outerArr]){
+                let convertedLNGLAT = [];
+                convertedLNGLAT.push(latlngs[outerArr][latlng].lng);
+                convertedLNGLAT.push(latlngs[outerArr][latlng].lat);
+                convertedLNGLATS.push(convertedLNGLAT);
+                // need to handle storage of the first geometry point so we don't forget it becuase leaflet likes to ignore the extra point
+                if ( latlng == 0){      
+                    firstPoint = convertedLNGLAT;
+                }
+                 //then if we're done the loop need to add that last element back on before we move on
+                 if ( latlng == (latlngs[outerArr].length - 1) ){
+                            
+                    convertedLNGLATS.push(firstPoint);
+                    firstPoint = null
+                }
+
+            }
+            
+            holdingArray.push(convertedLNGLATS)
+        }
+
+        return holdingArray;
+    
+    },
+
+```
+
+For Polygons their coordinates array is essentially an outer array, then one or more inner array(s) which is/are holding all the arrays of co-ordinates. 
+
+So here we need to loop into the outer array  because we'll need to convert both sets of points eventually. Once inside the inner array we need to iterate through all the co-ordinate values. For each set of co-ordinates we need to reverse there lat/lng by essentially pushing them into the convertedLNGLAT array in the order Longitude latitude which is the opposite of how leaflet was storing them. 
+
+Now as that's only one of the sets of polygons it's possible and there could be more, our converetedLNGLAT, is pushed into an array of convertedLNGLATS which accounts for the possibility of there being two inner sets of co-ordinates.
+
+In addition, in GeoJSON the first co-ordinate of a Polygon is also the last value in a Polygon so that first point needs to be saved, so when we get to the end of the loop it can be added on.
+
+Once all of these conversions are finished we can add the convertedLNGLATS array to the holdingArray which is essntially wrapping it in an outer array, and then returning it.
+
+
+### convertLatLngArrayToGeoJSONStandardForMultiLineStrings
+
+More Latitude Longitude conversion! In this case for MultiLineStrings.
+
+
+```
+     //converted for and multi line strings
+     convertLatLngArrayToGeoJSONStandardForMultiLineStrings: function ( latlngs ) {
+        
+        let outerArray = [];
+        
+        // in this case there are multiple to look for
+        for (let collectionOfCoords in latlngs){
+            let convertedLNGLATS = [];
+            for ( let latlng in latlngs[collectionOfCoords]) {
+                let convertedLNGLAT = [];
+                convertedLNGLAT.push(latlngs[collectionOfCoords][latlng].lng);
+                convertedLNGLAT.push(latlngs[collectionOfCoords][latlng].lat);
+                convertedLNGLATS.push(convertedLNGLAT);
+            }
+        outerArray.push(convertedLNGLATS);
+        }
+        return outerArray;
+    },
+
+```
+
+As per the previous entry we need an outerArray, we need to dig into the latitude and longitude and push them to the convertedLNGLAT array in the opposite order they were stored by leaflet, then push that smaller array into the convertedLNGLATS array, then finally push that into the outerArray all to preserve the correct nesting order.
