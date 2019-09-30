@@ -1,4 +1,4 @@
-#Label
+# Label
 
 The label tool provides functionality for labeling your GeoJSON or leaftlet drawings on the map.
 
