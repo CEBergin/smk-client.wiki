@@ -1385,3 +1385,117 @@ Like above, but for Geometry Collections.
 Geometry Collections are structured slightly differently so they need a slightly different getter. That's about it.
 
 ### reassembleGeoJSONGeometryCollection
+
+This function is responsible for taking all the layers that represent a single Geometry Collection (here refered to as element) and rebuilding that it into a GeoJSON Geometry Collection. It achieves this by building the standard GeoJSON Geometry Collection outer shell, and then in a loop translating all it's elements into GeoJSON, then stripping out the useful parts of those to add to the Geometry Collection GeoJSON.
+
+```
+    reassembleGeoJSONGeometryCollection: function ( element ){
+        let geoJSONGeomtryCollectionObj = '{ "type": "Feature", "geometry": { "type": "GeometryCollection", "geometries": [] }, "geometryCollectionIDPointAndMultiPoint": null, "geometryCollectionHour": null }';
+        geoJSONGeomtryCollectionObj = JSON.parse(geoJSONGeomtryCollectionObj);
+        
+        let geometryCollectionID = element.arrayOfGeoCollectionElements[0].options.creationID;
+        let hour = element.arrayOfGeoCollectionElements[0].options.hour;
+        
+        for (let geoInformation in element.arrayOfGeoCollectionElements){
+            
+
+            // this function is designed to return the element as a feature object, so once we have the information we need
+            // it needs to be pulled out of the geoJSON and assigned to our geometry collection object
+           let geoJSON = this.retrieveExistingGeoJSONFromLeaflet( element.arrayOfGeoCollectionElements[geoInformation]);
+           
+            let geoJSONGeometryCollectionJSON = '{ "type": "", "coordinates": "", "properties": { "name" : null, "content" : null, "style" : null, "radius" : null, "featureCollectionTime": null }}';
+
+            geoJSONGeometryCollectionJSON = JSON.parse(geoJSONGeometryCollectionJSON);
+            geoJSONGeometryCollectionJSON.type = geoJSON.geometry.type;
+            geoJSONGeometryCollectionJSON.coordinates = geoJSON.geometry.coordinates;
+
+            geoJSONGeometryCollectionJSON.properties.name =  geoJSON.geometry.type;
+            geoJSONGeometryCollectionJSON.properties.content = geoJSON.properties.content;
+            geoJSONGeometryCollectionJSON.properties.style = geoJSON.properties.style;
+            geoJSONGeometryCollectionJSON.properties.featureCollectionTime = geoJSON.properties.featureCollectionTime;
+
+            geoJSONGeomtryCollectionObj.geometryCollectionIDPointAndMultiPoint = geometryCollectionID;
+            geoJSONGeomtryCollectionObj.geometryCollectionHour = hour;
+
+            geoJSONGeomtryCollectionObj.geometry.geometries.push(geoJSONGeometryCollectionJSON);
+
+        }
+
+        
+
+        return geoJSONGeomtryCollectionObj
+
+    },
+
+```
+
+We open by creating the Geometry Collection GeoJSON. Then we find that GeometryCollection ID by grabbing it from the first elements creationID.
+
+Then we start looping through all the elements in our arrayOfGeoCollectionElements. Each one of them get's their GeoJSON info from their layer by using retrieveExistingGeoJSONFromLeaflet.
+
+Next we build the inner Geometry Collection Structure which isn't the same structure as a GeoJSON Feature as it has less detail. It's information is filled from the information from the geoJSON we retrieved from the retrieve function. 
+
+Once all the data has been assigned from each loop we can return a finished GeoJSON Geometry Collection.
+
+
+### comparePoints
+
+Sometimes you need to compare two points to see if they match. That's what this does. 
+
+```
+
+    comparePoints: function ( originalPoint, currentPoint){
+        let match = false;
+        
+        if ( JSON.stringify(originalPoint.coordinates) === JSON.stringify(currentPoint.geometry.coordinates)){
+            match = true
+            
+        }
+        return match
+    },
+
+```
+
+Seriously, if the two points match, they match and return true.
+
+### checkForMatchingGeometryCollectionIDsAndHour
+
+Similar, except matching two sets of values, both ID AND hour. Woah.
+
+```
+   checkForMatchingGeometryCollectionIDsAndHour: function ( arrayOfGeoCollectionElementsElement, geoJSONFromLeaflet ){
+        let match = false
+        //console.log("array ID is: ", arrayOfGeoCollectionElementsElement.id, "and geoJSON id is: ", geoJSONFromLeaflet.options.creationID)
+        //console.log("array hour is: ", arrayOfGeoCollectionElementsElement.hour, " and geoJSON hour is: ", geoJSONFromLeaflet.options.hour)
+
+        if (arrayOfGeoCollectionElementsElement.id == geoJSONFromLeaflet.options.creationID && arrayOfGeoCollectionElementsElement.hour == geoJSONFromLeaflet.options.hour){
+            match = true;
+            //(console.log("Match!"))
+        }
+        return match
+    },
+
+```
+
+
+
+### createJSONGeometryCollectionObject
+
+This creates the shell to hold all the GeometryCollection Layers in one place.
+
+
+```
+    createJSONGeometryCollectionObject: function  ( geoJSONFromLeaflet){
+        let jsonArrayElements = '{ "id": "", "hour": "", "arrayOfGeoCollectionElements": [] }'
+        jsonArrayElements = JSON.parse(jsonArrayElements)
+        jsonArrayElements.id = geoJSONFromLeaflet.options.creationID
+        jsonArrayElements.hour = geoJSONFromLeaflet.options.hour
+        jsonArrayElements.arrayOfGeoCollectionElements.push(geoJSONFromLeaflet)
+
+        return jsonArrayElements
+    },
+```
+
+This function just creates a shell to hold Geometry Collection Layers that are from the same Geometry Collection and place inside that shell the first shell beloning to this Geometry Collection. These layers are not GeoJSON yet, they're just leaflet layer data being stored together to eventually be reconstructed.
+ 
+
