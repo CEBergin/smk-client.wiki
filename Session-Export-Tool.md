@@ -755,6 +755,121 @@ The next section is for seperating GeoJSON and GeoJSON that belongs to a Geometr
                         jsonObjectHolder.drawings.push(geoJSONFromImport);
                     }
 
+} else if()/// goes into another section
+
+```
+
+So this section looks at all drawings that have a style, and have _.latlngs assigned to them. All GeoJSON files imported into the system end up with a style value and everything that isn't a point ends up with a ._latlngs value (Points end up with just a ._latlng).
+
+To tell the difference between layers that were originally part of a Geometry Collection and those that were non-Geometry Collection layers I used the originalGeoJSONType value. If the layer wasn't a Geometry Collection then it's a non-Point non-Geometry Collection GeoJSON Layer and the layer can be safely passed to retrieveExistingGeoJSONFromLeaflet to convert the layer to GeoJSON and then it's returned to our jsonObjectHolder.drawings.
+
+On the other hand, if it is a Geometry Collection there are a few situations we could be in. But before I get into the specfics I should explain the overarching logic. There is an arrayOfGeometryCollections which is an array that holds each distinct GeometryCollection in a seperate value, and then all Features from the same GeometryCollection go to the same position inside the arrayOfGeometryCollections.
+
+This array exists because if you have multiple Geometry Collections you need to be able to tell the difference between them, but also because we're going to be creating the Geometry Collections inside this loop as we go because they don't currently exist. Layers have no concept of Geometry Collections.
+
+So for example the "if (arrayOfGeometryCollections.length != 0)" is seeing if we've found any Geometry Collections yet, if we have this value will be higher than zero and we enter, but if not that means the Geometry Collection element we've found is the first element from a Geometry Collection we've seen. Since it's the first we've seen we can just add it to our array (after running createJSONGeometryCollectionObject).
+
+Now because we've added to our arrayOfGeometryCollections the next value we find from that collection will need to go inside it, so first it'll pass the "if (arrayOfGeometryCollections.length != 0)" because that array now has a Geometry Collection inside it. Then we'll start looking for a match by going through all the Geometry Collections in the array looking for a match. 
+
+We using a matching function, and if it matches we can add this element to that collection of Geometry Collection layers. If on the other hand it doesn't match any of the GeoCollections in the array we instead need to create a new Geometry Collection for it to belong to.
+
+Now at this point while we're gathering all of the Geometry Collection Layers, they are just that, layers. They have not yet been converted to GeoJSON, that will happen later once we have all the layers with their GeoJSON Collections.
+
+
+The next sections handles the point and multi point markers that we just avoided dealing with.
+
+```
+
+ // handles addition of point and multi point markers that only have a _latlng not a _latlngs
+                } else if (typeof smk.$viewer.map._layers[drawing].options.style !== "undefined" && typeof smk.$viewer.map._layers[drawing]._latlng !== "undefined") {
+                    if (smk.$viewer.map._layers[drawing].options.originalGeoJSONType == "MultiPoint") {
+                        //multi points require special handling of their GeoJSON once retrieved to be reassembled into their multiarray form rather than seperate multipoint arrays
+                        if (arrayOfMultiPoints.length != 0) {
+                            for ( let element in arrayOfMultiPoints) {
+                                if (  this.checkForMatchingMultiPointIDs(arrayOfMultiPoints[element], smk.$viewer.map._layers[drawing])) {
+                                    arrayOfMultiPoints[element].arrayOfMultiPointElements.push(    smk.$viewer.map._layers[drawing]  )
+                                } else {
+                                    // only should be added if we've already checked the other elements in the array to make sure there was nothing there
+                                    if (element == arrayOfMultiPoints.length - 1) {
+                                    arrayOfMultiPoints.push( this.createJSONMultiPointCollectionObject(smk.$viewer.map._layers[drawing] ));
+                                    }
+                                }
+                            }                          
+                        } else {
+                            // if the array doesn't have any elements in it, we can add the first element to the array which contains this multipoint element
+                            // as well as it's ID and Time for identification
+                            arrayOfMultiPoints.push( this.createJSONMultiPointCollectionObject(smk.$viewer.map._layers[drawing] ));
+                        }
+                    } else {
+                        //the else just deals with regular points which are of course less complicated than multipoints
+                        let geoJSONFromImport = this.retrieveExistingGeoJSONFromLeaflet(smk.$viewer.map._layers[drawing]);
+                        jsonObjectHolder.drawings.push(geoJSONFromImport);
+                    }
+
+```
+
+With both Points and Multi Points to handle Points are substantially easier. The Point layer just need to be sent to retrieveExistingGeoJSONFromLeaflet and you'll add your GeoJSON into the drawings array. Multi Points are slightly more complicated but the process is structurally similar to the process that  collects all the Geometry Collections. 
+
+MultiPoints identify that the layer was originally a multi-point, then if we if our array of MultiPoints is still at zero we create a collection for multipoint layers, and add it to our array of multi points. Otherwise we're checking if our current layer is from an existing multi point, and if it's not and we've checked every position in the array we know it's from a new multipoint and create it's own position in the array and move on.
+
+That's all for the big loop section of this function, now there are more or less just some clean up functions for the arrays we've been creating to turn them into GeoJSON as well as a way to combine Points and Multi Points with Geometry Collections or handle MultiPoints or Points that were from Geometry Collections just full of Points and Multi Points.
+
+```
+
+
+      // with all the multi point collections gathered together we need to assemble each element into the array (containing seperate multi points) into one multi point for each array element
+        if (arrayOfMultiPoints.length != 0) {
+            for (let multiPointElement in arrayOfMultiPoints){
+                let multiPointGeoJSON = this.reassembleMultiPoints(arrayOfMultiPoints[multiPointElement]);
+                jsonObjectHolder.drawings.push(multiPointGeoJSON);
+            }
+        } 
 
 
 ```
+
+So for each element in our arrayOfMultiPoints we just want to create a MultiPoint GeoJSON object and add it to our drawings array.
+
+
+The same needs to be done for our Geometry Collections:
+```
+     // Once all the geomtry collections are, well collected they need to be built into their correct geoJSON, 
+        if (arrayOfGeometryCollections.length != 0) {
+            for (let element in arrayOfGeometryCollections){
+                let geoJSONFromImport = this.reassembleGeoJSONGeometryCollection(arrayOfGeometryCollections[element]);
+                jsonObjectHolder.drawings.push(geoJSONFromImport);
+            }
+        }
+
+```
+
+At this point, all the layers have been converted into GeoJSON, but not 100% correctly as not everything is nested where it should be nested.
+
+
+```
+
+// Now that the geometry collections are collected and identified, and all the multipoints and points are assemblemed in JSON, the two can be combined
+        // we can loop through the available drawings for geometry collections, and then if a point matches their ID and hour it can be added to that geometry collection
+        // if an encountered point has no collection then we can break
+        // we'll make the changes into a copied version of jsonObjectHolder and then assign that to the actual jsonObjectHolder once the changes are made
+        let tempJsonObjectHolder = jsonObjectHolder.drawings;
+        tempJsonObjectHolder = this.combineGeometryCollectionsAndPointsAndMultiPoints(tempJsonObjectHolder, jsonObjectHolder);
+
+```
+
+So the GeometryCollections and the Points and MultiPoints are all combined here, using a seperate array.
+
+Then we need to handle Points and MultiPoints that came from GeoCollections of only Points and MultiPoints:
+
+```
+   // still need to handle the chance that points and multipoints may have come from a geocollection made entirely of them, so we need to scan each element outside of a geocollection
+        // and if it has a geocollection propery, then we need to scan each geocollection to see if the geocollectionID of the lone point/multi point matches the point of the geocollection
+        // if there is a match, it's already inside and we can keep going, but if it finishes the loop without finding any geocollections with that ID then it needs to create it's geocollection
+        tempJsonObjectHolder = this.handlePointAndMultiPointOnlyGeoCollections( tempJsonObjectHolder );
+```
+
+The last section is only copying over "correct" values from the temp version of jsonObjectHolder. Correct being in this case meaning that objects that should be only inside Geometry Collections are inside (and the versions of them that existed outside are not transfered over) and the same for objects outside Geometry Collections that had no Geometry Collections are still transfered over.
+
+And that's the end of most likely the largest function in util.js, yeah there are a few loops, but ultimately it works correctly and is partioned enough that you can see which loop is responsible for what overall process.
+
+
