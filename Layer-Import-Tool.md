@@ -1,5 +1,6 @@
 # Layer Import
 
+The layer import tool allows users to add layers from GeoJSON, WMS, and arcGIS directly to leaflet.
 
 ## Brief Overview
 
