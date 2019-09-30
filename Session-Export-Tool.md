@@ -2,6 +2,10 @@
 
 [Individual Session Export Functions In Depth](#session-export-functions)
 
+Session Export creates a map-config.json file based on your map's current settings.
+
+## Brief Overview
+
 Alright, Session Export. This is a big one. If you were to look at the tool-sessionexport.js you might be forgiven for thinking this is a simple process. Hey it’s only like eighty-something lines.  The problem being that much of the session export functionality is required by other tools to create a map-config file that they can immediately use.
 
 Hence most of the Session Export functionality is actually within util.js from around line 760 with the big 
