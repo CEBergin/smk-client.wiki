@@ -1684,3 +1684,101 @@ More Latitude Longitude conversion! In this case for MultiLineStrings.
 ```
 
 As per the previous entry we need an outerArray, we need to dig into the latitude and longitude and push them to the convertedLNGLAT array in the opposite order they were stored by leaflet, then push that smaller array into the convertedLNGLATS array, then finally push that into the outerArray all to preserve the correct nesting order.
+
+
+### convertLatLngArrayToGeoJSONStandardForMultiPolygons
+
+More conversion, this one is very simliar to the conversion for Polygons except as expected since MultiPolygons can have multiple Polygons there needs to be one more array layer to keep the Polygons seperate.
+
+
+```
+         //converted for and multi line polygons
+        convertLatLngArrayToGeoJSONStandardForMultiPolygons: function ( latlngs ) {
+
+        let finalArray = []
+        let firstPoint = null
+        
+        for ( let outerArrayElements in latlngs){
+            let outerArray = []
+            for (let middleArrayElements in latlngs[outerArrayElements]){
+                let middleArray = [];
+                for ( let latlng in latlngs[outerArrayElements][middleArrayElements]) {
+
+                    
+                    let convertedLNGLAT = [];
+                    convertedLNGLAT.push(latlngs[outerArrayElements][middleArrayElements][latlng].lng);
+                    convertedLNGLAT.push(latlngs[outerArrayElements][middleArrayElements][latlng].lat);
+                    // need to handle storage of the first geometry point so we don't forget it becuase leaflet likes to ignore the extra point
+                    if ( latlng == 0){
+                        
+                        firstPoint = convertedLNGLAT;
+                        
+                    }
+
+                    middleArray.push(convertedLNGLAT);
+                    //then if we're done the loop need to add that last element back on before we move on
+                    if ( latlng == (latlngs[outerArrayElements][middleArrayElements].length - 1) ){
+                        
+                        middleArray.push(firstPoint);
+                        firstPoint = null
+                    }
+
+                }
+                outerArray.push(middleArray)
+            }
+            finalArray.push(outerArray)
+        }
+        return finalArray;
+    },
+
+```
+
+So the latlng object has three main layers to get through, the outerArrayElements, the middleArray Elements, and finally the layer with the coordinate object that only contains a Latitude and Longitude.
+
+As you iterate down the layers you eventually get to the the lat/lng you're looking to switch and do so by the usual method of push the second element into the first element in the convertedLNGLAT array, and then the first into the second thus reversing it.
+
+Because it's a Polygon we need to save the firstPoint to add it to the end of the middleArray as the last point. Then as we had out we push arrays into arrays to return the final nested version.
+
+
+### convertLeafletDrawingToGeoJSON
+
+Ah, finally something that isn't just a Latitude Longitude reversal. (Granted I think there are still one or two more after this.)
+
+This is a relatively simple function that converts our layers that were not originally GeoJSON and were instead created as leaflet layers and turns them into GeoJSON so they can be easily parsed when loaded by session import or sent to another system.
+
+```
+
+    convertLeafletDrawingToGeoJSON: function  (leafletDrawingObject ){
+
+        
+        let geoJSON = null;
+        let geoJSONObject = null;
+
+        console.log("the drawing object is: ", leafletDrawingObject)
+
+        switch (leafletDrawingObject.type){
+            case "circle":
+                geoJSONObject = new SMK.UTIL.GeoJSONcreator("Feature", "Point", this.convertLeafletLatLngToGeoJSONStandard(leafletDrawingObject), leafletDrawingObject.type, leafletDrawingObject.content, null, leafletDrawingObject.radius, null, null, null);
+                geoJSON = geoJSONObject.getGeoJSONObjectWithStyle();
+                break;
+            case "line":
+                geoJSONObject = new SMK.UTIL.GeoJSONcreator("Feature", "LineString", this.convertLeafletLatLngArrayToGeoJSONStandard(leafletDrawingObject.latlngs), leafletDrawingObject.type, leafletDrawingObject.content, null, null, null, null, null);
+                geoJSON = geoJSONObject.getGeoJSONObjectWithStyle();
+                break;
+            case "polygon":
+                geoJSONObject = new SMK.UTIL.GeoJSONcreator("Feature", "Polygon", this.convertLeafletLatLngArrayToGeoJSONStandard(leafletDrawingObject.latlngs[0]), leafletDrawingObject.type, leafletDrawingObject.content, null, null, null, null, null);
+                geoJSON = geoJSONObject.getGeoJSONObjectWithStyle();
+                break;
+            case "marker":
+                geoJSONObject = new SMK.UTIL.GeoJSONcreator("Feature", "Point", this.convertLeafletLatLngToGeoJSONStandard(leafletDrawingObject), leafletDrawingObject.type, leafletDrawingObject.content, null, null, null, null, null);
+                geoJSON = geoJSONObject.getGeoJSONObjectWithStyle();
+                break;
+            default:
+                return null
+        }
+
+        return geoJSON;
+
+    },
+```
+
