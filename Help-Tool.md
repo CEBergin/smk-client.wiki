@@ -1,8 +1,11 @@
 # Help Tool
 
+The help tool shows a list of tools and links to their wiki article on how to operate them.
+
+## Brief Overview
 The help tool is used to display information about the tools native to SMK. While most of the tools are default tools and therefore will link to the SMK wiki User Manual page on them, it is also designed to be a space to get information on Custom Tools.
 
-If you have a custom tool that you've added, provide a custom description inside the panel-help.html page.
+If you have a custom tool that you've added, you can provide a custom description inside the panel-help.html page. 
 
 
 ## Adding the Help Tool to your Map-Config.json file
