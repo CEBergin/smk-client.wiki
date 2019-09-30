@@ -1289,3 +1289,99 @@ Because all the elements outside a Feature Collection were copied to inside a Fe
 This is accomplished by keeping an array of all the drawings we wish to keep, by creating a temp array and only transfering to it values that are either Features and Geometry Collections that did not have Feature Collections and entire Feature Collections. Anythng else loose is not transfered over and therefore discarded when drawings is given the value of tempDrawings.
 
 Then at the end all the Feature Collection(including their inner values) are added to the jsonObjectHolder.
+
+
+### buildingAFeatureCollection
+
+This function is responsible for collecting all GeoJSON inside the original Feature Collections they came from.
+
+```
+
+    buildingAFeatureCollection: function ( arrayOfFeatureCollections, featureCollectionJSON, featureCollectionID, geoJSONFeature ){
+
+        //First we check if the array of feature collections is empty, if it is we skip to the else where we put the first element in it
+        // However if it's not empty we start comparing it's feature collection ID, with the feature collection ID of the element we're looking to add
+        // If there is a match, great add that feature to the feature collection object inside the array
+        // if there isn't a match we need to wait until we've checked every element of the array, if there still isn't a match we need to create a new array element and push that
+        
+        // This if handles points being added which still do not have proper processing AND any feature that isn't part of a collection
+        if (featureCollectionID == null || featureCollectionID == "No Collection"){
+            return arrayOfFeatureCollections
+        }
+
+        if (arrayOfFeatureCollections.length != 0) {
+            for (let featureCollection in arrayOfFeatureCollections){
+                
+                // this is the simplest option, we looked for a match and found one so we're adding this feature to that collection
+                if (arrayOfFeatureCollections[featureCollection].properties.featureCollectionID == featureCollectionID) {
+                    arrayOfFeatureCollections[featureCollection].features.push(geoJSONFeature)
+                    break;
+
+                } else {
+                    // this is where we checked all existing elements and couldn't find a match so we've added one
+                    if (featureCollection == arrayOfFeatureCollections.length - 1){
+                        featureCollectionJSON.properties.featureCollectionID = featureCollectionID
+                        featureCollectionJSON.features.push(geoJSONFeature)
+                        arrayOfFeatureCollections.push( featureCollectionJSON)
+                    }
+                }
+           }
+           // this else handles the condition where there isn't anything in the array of feature collections yet so we need to place the first feature collection object into it with the first feature
+        } else {
+            featureCollectionJSON.properties.featureCollectionID = featureCollectionID
+            featureCollectionJSON.features.push(geoJSONFeature)
+            arrayOfFeatureCollections.push( featureCollectionJSON)
+        }       
+        return arrayOfFeatureCollections
+    },
+
+```
+
+Essentially there are three options: 
+
+1.  Our arrayOfFeatureCollections is empty, so the element we found that belongs to a feature collection jumps to the outer else so we assign the featureCollectionID to the featureCollectionJSON we passed in, then put the GeoJSON inside the featureCollectionJSON.features. Finally we put that featureCollectionJSON inside the arrayOfFeatureCollections so the other elements from it can be added to that loop.
+
+2. We found a match between a Feature Collection inside our array, and the Feature we're compairing it with. In that case we can add that Feature Element right to our Feature Collection.
+
+3. We checked all of the existing Feature Collections in the array of Feature Collections and didn't find a Feature Collection so we use our featureCollectionJSON by assigning it a new ID and adding our GeoJSONFeature to it. Similar to one, except it occurs when there are already other Feature Collections.
+
+Finally at the end we return our arrayOfFeatureCollections now updated.
+
+
+### getFeatureElementFeatureCollectionTime
+
+It's a get function!
+
+```
+
+    getFeatureElementFeatureCollectionTime: function  ( feature ){
+        return feature.properties.featureCollectionTime;
+        
+    },
+
+```
+
+Somtimes in software you need to get values often enough you write a get function. Sometimes you just do it because it looks nicer.
+
+
+### getFeatureElementFeatureCollectionTimeForGeometryCollection
+
+Like above, but for Geometry Collections. 
+
+```
+
+    getFeatureElementFeatureCollectionTimeForGeometryCollection: function  ( feature ){
+        for ( let geometry in feature.geometries){
+
+           if(feature.geometries[geometry].properties.featureCollectionTime != null) {
+               return feature.geometries[geometry].properties.featureCollectionTime
+           }
+        }
+        console.log("Wait.")
+    },
+
+```
+
+Geometry Collections are structured slightly differently so they need a slightly different getter. That's about it.
+
+### reassembleGeoJSONGeometryCollection
