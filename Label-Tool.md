@@ -15,7 +15,7 @@ The label tool provides functionality for labeling your GeoJSON or leaftlet draw
       "title": "Label"
     },
 ```
-To add the Session Export Tool to your Map-Config.json file, navigate to the tools section. (Probably control-f for '"tools": [' minus single quotes. Once you find it, insert it between any two tools.
+To add the Label Tool to your Map-Config.json file, navigate to the tools section. (Probably control-f for '"tools": [' minus single quotes. Once you find it, insert it between any two tools.
 
 For example if you see the tools like this:
 ```
