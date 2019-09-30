@@ -1,5 +1,67 @@
 # Print Tool
 
+The print tool adds simple printing functionality to SMK.
+
+
+## Adding the Print Tool to your Map-Config.json file
+```
+    {
+      "type": "print",
+      "enabled": true,
+      "order": 7,
+      "position": "list-menu",
+      "icon": "print",
+      "title": "Print"
+    },
+```
+To add the Print Tool to your Map-Config.json file, navigate to the tools section. (Probably control-f for '"tools": [' minus single quotes. Once you find it, insert it between any two tools.
+
+For example if you see the tools like this:
+```
+
+    {
+      "type": "coordinate",
+      "enabled": true,
+      "order": 3
+    },
+    {
+      "type": "directions",
+      "enabled": true,
+      "order": 4,
+      "position": "toolbar",
+      "icon": "directions_car",
+      "title": "Directions"
+    },
+
+
+```
+
+Just add it in the middle like:
+```
+     {
+      "type": "coordinate",
+      "enabled": true,
+      "order": 3
+    },
+    {
+      "type": "print",
+      "enabled": true,
+      "order": 7,
+      "position": "list-menu",
+      "icon": "print",
+      "title": "Print"
+    },
+    {
+      "type": "directions",
+      "enabled": true,
+      "order": 4,
+      "position": "toolbar",
+      "icon": "directions_car",
+      "title": "Directions"
+    },
+
+## Print Overview
+
 The Print Tool is one of the simplest Forest Health Tools that operates by opening an HTML panel with four different button options inside it. Each of the four buttons calls a different function or a different call to a Library object.
 
 The print tool imports the leaflet browser print library to handle printing for three of it’s four buttons, and ultimately calls browser.print() for the last button because the Print Tool has yet to configure the leaflet browser print library to recognize WMS layers.
@@ -159,60 +221,5 @@ The important part is that if pressed (a global variable set to false to start) 
 
 Finally pressed is set to true so this only happens one time.
 
-## Adding the Print Tool to your Map-Config.json file
-```
-    {
-      "type": "print",
-      "enabled": true,
-      "order": 7,
-      "position": "list-menu",
-      "icon": "print",
-      "title": "Print"
-    },
-```
-To add the Print Tool to your Map-Config.json file, navigate to the tools section. (Probably control-f for '"tools": [' minus single quotes. Once you find it, insert it between any two tools.
 
-For example if you see the tools like this:
-```
-
-    {
-      "type": "coordinate",
-      "enabled": true,
-      "order": 3
-    },
-    {
-      "type": "directions",
-      "enabled": true,
-      "order": 4,
-      "position": "toolbar",
-      "icon": "directions_car",
-      "title": "Directions"
-    },
-
-
-```
-
-Just add it in the middle like:
-```
-     {
-      "type": "coordinate",
-      "enabled": true,
-      "order": 3
-    },
-    {
-      "type": "print",
-      "enabled": true,
-      "order": 7,
-      "position": "list-menu",
-      "icon": "print",
-      "title": "Print"
-    },
-    {
-      "type": "directions",
-      "enabled": true,
-      "order": 4,
-      "position": "toolbar",
-      "icon": "directions_car",
-      "title": "Directions"
-    },
 
