@@ -1,4 +1,4 @@
-#Layer Import
+# Layer Import
 
 The Layer Import Tool is one the more powerful tools in SMK. It allows you to import GeoJSON, WMS, and arcGIS files directly into SMK. arcGIS currently has a hardcoded location where it fetches layers from, but WMS is any WMS service that exists.
 
