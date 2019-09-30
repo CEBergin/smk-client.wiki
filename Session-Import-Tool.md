@@ -1,5 +1,7 @@
 # Session Import
 
+Session Import allows you to import map-config.json files into your map.  
+
 ## Brief Overview
 
 Session Import, or rather tool-sessionimport.js is the starting point for the process where a user can select a map-config.json file. Once selected this will cause the system to add that data to the currently running configuration. While you could create your own map-config.json, or obtain it elsewhere, the most likely place to have obtained one is the Session Export tool.
