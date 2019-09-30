@@ -873,3 +873,258 @@ The last section is only copying over "correct" values from the temp version of 
 And that's the end of most likely the largest function in util.js, yeah there are a few loops, but ultimately it works correctly and is partioned enough that you can see which loop is responsible for what overall process.
 
 
+### handlePointAndMultiPointOnlyGeoCollections
+
+This process is slightly complicated. The point of this function is to account for Points and MutliPoints that have come from Geometry Collections made entirely out of them. If they were, it means no Geometry Collection was created for them, and therefore they had none to be added to later.
+
+This solves this by not only creating a collection of GeometryCollections, it also makes sure other Points and Multi Points that should be a part of those just created Geometry Collections get added correctly also.
+
+
+```
+
+// Handles the chance that points and multipoints may have come from a geocollection made entirely of them, so we need to scan each element outside of a geocollection
+        // and if it has a geocollection propery, then we need to scan each geocollection to see if the geocollectionID of the lone point/multi point matches the point of the geocollection
+        // if there is a match, it's already inside and we can keep going
+        // if there is match and it's not already inside it's probably from a geocollection that was created during this function and should be added
+        //but if it finishes the loop without finding any geocollections with that ID then it needs to create it's geocollection
+        handlePointAndMultiPointOnlyGeoCollections: function  ( tempJsonObjectHolder) {
+        for (let geoJSONElement in tempJsonObjectHolder){
+            if ( // check if our object is a geoJSON element that is supposed to be a part of a GeoCollection
+                typeof tempJsonObjectHolder[geoJSONElement].properties != "undefined"
+                && typeof tempJsonObjectHolder[geoJSONElement].properties.geometryCollectionIDPointAndMultiPoint != "undefined" 
+                && tempJsonObjectHolder[geoJSONElement].geometry.type != "GeometryCollection"
+                && tempJsonObjectHolder[geoJSONElement].properties.geometryCollectionIDPointAndMultiPoint != "No Geo Collection" 
+                && tempJsonObjectHolder[geoJSONElement].properties.geometryCollectionIDPointAndMultiPoint != null){
+                // if it is we need to see if there are any geojson collections with that information, if there are we need to check if the element exists inside the collection
+                let elementExistsInCollection = false;
+
+                loopToCheckIfOurElementShouldBelongToAnExistingCollection:
+                    for (let geoJSONCollection in tempJsonObjectHolder){
+                        if ( // if this object is a geometry collection, since we know that we should compare ID's to see if this is a geometry collection our current element came from
+                        tempJsonObjectHolder[geoJSONCollection].geometryCollectionIDPointAndMultiPoint != "undefined"
+                        &&  tempJsonObjectHolder[geoJSONCollection].geometryCollectionHour != "undefined"){
+                           
+                            if ( // if this means this object came from this geometry collection, now we need to check if it's already inside it
+                                tempJsonObjectHolder[geoJSONCollection].geometryCollectionIDPointAndMultiPoint == tempJsonObjectHolder[geoJSONElement].properties.geometryCollectionIDPointAndMultiPoint
+                                && tempJsonObjectHolder[geoJSONCollection].geometryCollectionHour  == tempJsonObjectHolder[geoJSONElement].properties.geometryCollectionHour){
+                                    
+
+                                    loopToCheckIfOurElementIsAlreadyInTheCollection:
+                                        for (let geometryCollectionElement in tempJsonObjectHolder[geoJSONCollection].geometry.geometries){
+                                            if( 
+                                            tempJsonObjectHolder[geoJSONCollection].geometry.geometries[geometryCollectionElement].type == tempJsonObjectHolder[geoJSONElement].geometry.type
+                                            && tempJsonObjectHolder[geoJSONCollection].geometry.geometries[geometryCollectionElement].coordinates == tempJsonObjectHolder[geoJSONElement].geometry.coordinates){
+                                                // if this is a match then the object already exists inside this geometry collection and we can break this loop
+                                                // because we found our element inside an existing collection, we don't need to check for other collections (its specfic ID came from this one)
+                                                elementExistsInCollection = true;
+                                                break loopToCheckIfOurElementShouldBelongToAnExistingCollection;
+                                            } else if ( geometryCollectionElement == tempJsonObjectHolder[geoJSONCollection].geometry.geometries.length - 1 ){
+                                                // if this else occurs it means we checked every element and this point does not already exist, but it should be a part of this collection
+                                                // this likely occurs because this GeoCollection was created during this loop, and so this point can be added to it
+
+                                                // because features keep their properties above their geometry, the properties need to be grabbed and recombined with the geometry collection to fit in a geo collection
+                                                let tempJsonPointOrMultiPointObject = tempJsonObjectHolder[geoJSONElement].geometry;
+                                                tempJsonPointOrMultiPointObject.properties = (tempJsonObjectHolder[geoJSONElement].properties);
+                                                tempJsonObjectHolder[geoJSONCollection].geometry.geometries.push(tempJsonPointOrMultiPointObject);
+                                                elementExistsInCollection = true;
+                                                break loopToCheckIfOurElementShouldBelongToAnExistingCollection;
+
+                                            }  
+
+                                        }
+                                }
+                        }
+                    }
+                    // so if we've checked every element and there are no geometry collections we've come from then we need to create one of our own, and add ourselves to it
+                    if (!elementExistsInCollection){
+                        //create the geometrycolelction shell
+                        let geometryCollectionJSON = '{"type": "Feature", "geometry": { "type": "GeometryCollection", "geometries": [] }, "geometryCollectionHour" : "", "geometryCollectionIDPointAndMultiPoint": ""}';
+                        geometryCollectionJSON = JSON.parse(geometryCollectionJSON);
+                        // add the outer values to the geometry collection
+                        geometryCollectionJSON.geometryCollectionHour = tempJsonObjectHolder[geoJSONElement].properties.geometryCollectionHour;
+                        geometryCollectionJSON.geometryCollectionIDPointAndMultiPoint = tempJsonObjectHolder[geoJSONElement].properties.geometryCollectionIDPointAndMultiPoint;
+
+                        // add the first point or multi point element to the geometry collection
+                        let tempJsonPointOrMultiPointObject = tempJsonObjectHolder[geoJSONElement].geometry;
+                        tempJsonPointOrMultiPointObject.properties = (tempJsonObjectHolder[geoJSONElement].properties);
+                        geometryCollectionJSON.geometry.geometries.push(tempJsonPointOrMultiPointObject);
+
+                        // add the new geometry collection to the end of the tempJsonObjectHolder
+                        tempJsonObjectHolder.push(geometryCollectionJSON);
+                    }
+
+            }
+
+        }
+            return tempJsonObjectHolder
+    }
+
+
+
+```
+
+So first we make sure this isn't an existing GeoCollection and then we make sure that the geometryCollectionIDPointAndMultiPoint isn't "No Geo Collection" or null. IE that this is a Point or Multi Point that actually was part of a GeoCollection.
+
+
+```
+                loopToCheckIfOurElementShouldBelongToAnExistingCollection:
+                    for (let geoJSONCollection in tempJsonObjectHolder){
+                        if ( // if this object is a geometry collection, since we know that we should compare ID's to see if this is a geometry collection our current element came from
+                        tempJsonObjectHolder[geoJSONCollection].geometryCollectionIDPointAndMultiPoint != "undefined"
+                        &&  tempJsonObjectHolder[geoJSONCollection].geometryCollectionHour != "undefined"){
+                           
+                            if ( // if this means this object came from this geometry collection, now we need to check if it's already inside it
+                                tempJsonObjectHolder[geoJSONCollection].geometryCollectionIDPointAndMultiPoint == tempJsonObjectHolder[geoJSONElement].properties.geometryCollectionIDPointAndMultiPoint
+                                && tempJsonObjectHolder[geoJSONCollection].geometryCollectionHour  == tempJsonObjectHolder[geoJSONElement].properties.geometryCollectionHour){
+                                    
+
+                                    loopToCheckIfOurElementIsAlreadyInTheCollection:
+                                        for (let geometryCollectionElement in tempJsonObjectHolder[geoJSONCollection].geometry.geometries){
+                                            if( 
+                                            tempJsonObjectHolder[geoJSONCollection].geometry.geometries[geometryCollectionElement].type == tempJsonObjectHolder[geoJSONElement].geometry.type
+                                            && tempJsonObjectHolder[geoJSONCollection].geometry.geometries[geometryCollectionElement].coordinates == tempJsonObjectHolder[geoJSONElement].geometry.coordinates){
+                                                // if this is a match then the object already exists inside this geometry collection and we can break this loop
+                                                // because we found our element inside an existing collection, we don't need to check for other collections (its specfic ID came from this one)
+                                                elementExistsInCollection = true;
+                                                break loopToCheckIfOurElementShouldBelongToAnExistingCollection;
+                                            } else if ( geometryCollectionElement == tempJsonObjectHolder[geoJSONCollection].geometry.geometries.length - 1 ){
+                                                // if this else occurs it means we checked every element and this point does not already exist, but it should be a part of this collection
+                                                // this likely occurs because this GeoCollection was created during this loop, and so this point can be added to it
+
+                                                // because features keep their properties above their geometry, the properties need to be grabbed and recombined with the geometry collection to fit in a geo collection
+                                                let tempJsonPointOrMultiPointObject = tempJsonObjectHolder[geoJSONElement].geometry;
+                                                tempJsonPointOrMultiPointObject.properties = (tempJsonObjectHolder[geoJSONElement].properties);
+                                                tempJsonObjectHolder[geoJSONCollection].geometry.geometries.push(tempJsonPointOrMultiPointObject);
+                                                elementExistsInCollection = true;
+                                                break loopToCheckIfOurElementShouldBelongToAnExistingCollection;
+
+                                            }  
+
+                                        }
+                                }
+                        }
+                    }
+```
+
+So this section uses the values in the tempJsonObjectHolder to find existing GeoCollections because we want to see if the Point Multi Point value already exists within it. Once we find a Geometry Collection that our object came from there are two main options. One this element already exists within that array, and therefore we can stop looking for a GeoCollection for it to belong to and break out. Or two it did come from this GeoCollection but there isn't a Feature inside it that matches this value so it actually needs to be added inside it.
+
+Now if instead we went through all the elements and found no GeoCollections that our Points or MultiPoints came from then instead we need to create a Geometry Collection shell to house or Points and//or MultiPoints.
+
+```
+ // so if we've checked every element and there are no geometry collections we've come from then we need to create one of our own, and add ourselves to it
+                    if (!elementExistsInCollection){
+                        //create the geometrycolelction shell
+                        let geometryCollectionJSON = '{"type": "Feature", "geometry": { "type": "GeometryCollection", "geometries": [] }, "geometryCollectionHour" : "", "geometryCollectionIDPointAndMultiPoint": ""}';
+                        geometryCollectionJSON = JSON.parse(geometryCollectionJSON);
+                        // add the outer values to the geometry collection
+                        geometryCollectionJSON.geometryCollectionHour = tempJsonObjectHolder[geoJSONElement].properties.geometryCollectionHour;
+                        geometryCollectionJSON.geometryCollectionIDPointAndMultiPoint = tempJsonObjectHolder[geoJSONElement].properties.geometryCollectionIDPointAndMultiPoint;
+
+                        // add the first point or multi point element to the geometry collection
+                        let tempJsonPointOrMultiPointObject = tempJsonObjectHolder[geoJSONElement].geometry;
+                        tempJsonPointOrMultiPointObject.properties = (tempJsonObjectHolder[geoJSONElement].properties);
+                        geometryCollectionJSON.geometry.geometries.push(tempJsonPointOrMultiPointObject);
+
+                        // add the new geometry collection to the end of the tempJsonObjectHolder
+                        tempJsonObjectHolder.push(geometryCollectionJSON);
+                    }
+
+
+```
+
+After that the function finishes and we return our modified tempJsonObjectHolder.
+
+
+
+### isPointOrMultiFromGeoCollection
+
+Simple function, checking if a Point or Multi Point is from a Geometry Collection.
+
+```
+
+    //first check if feature is a point or multi point
+    // if not then return
+    // then if it is,
+    // check if it's geometryCollectionIDPointAndMultiPoint equals "No Geo Collection", if so then return
+    // if not then compare it's geometryCollectionIDPointAndMultiPoint and geometryCollecionHour for a match
+    isPointOrMultiFromGeoCollection : function ( maybeGeoCollectionPointOrMultiPoint, geoCollection){
+        let match = false
+
+        // if this is true the geoCollection is not a geoCollection
+        if (typeof geoCollection.geometryCollectionHour == "undefined" && typeof geoCollection.geometryCollectionIDPointAndMultiPoint  == "undefined"){
+            return match;
+        }
+        //checking if it's a point or multi point, if it isn't return false
+        if (maybeGeoCollectionPointOrMultiPoint.geometry.type == "Point" || maybeGeoCollectionPointOrMultiPoint.geometry.type == "MultiPoint"){
+                // checking if it's part of a geo collection, if it isn't return false
+            if (maybeGeoCollectionPointOrMultiPoint.properties.geometryCollectionIDPointAndMultiPoint == "No Geo Collection"){
+                return match;
+            }
+            //checking if ID's and hours match
+            if (maybeGeoCollectionPointOrMultiPoint.properties.geometryCollectionIDPointAndMultiPoint == geoCollection.geometryCollectionIDPointAndMultiPoint && maybeGeoCollectionPointOrMultiPoint.properties.geometryCollectionHour == geoCollection.geometryCollectionHour){
+                
+                match = true;
+                return match;
+            }
+        }
+        return match;
+    },
+
+
+
+```
+
+The first if elemeninates it from an existing GeoCollection because it doesn't know what those things are by having geometryCollectionour and geometryCollectionIDPointandMultiPoint undefined.
+
+The second check is for Point and Multi Point to make sure it's one of those types. If it is one of those types then we need to see if not from a Geometry collection.
+
+The final test is seeing if the Geometry Collection we're comparing against is the the same as the Geometry Collection ID attached to our Points and Multi Points. If they match, match becomes true and we return.
+
+
+
+### createJSONMultiPointCollectionObject
+
+This creates a housing for all MultiPoints that need to be collected when they're still loose MultiPoints layers.
+
+```
+    createJSONMultiPointCollectionObject: function  ( geoJSONFromLeaflet ) {
+        let jsonArrayElements = '{ "id": "", "arrayOfMultiPointElements": [] }'
+        jsonArrayElements = JSON.parse(jsonArrayElements)
+        jsonArrayElements.id = geoJSONFromLeaflet.options.id
+        jsonArrayElements.arrayOfMultiPointElements.push(geoJSONFromLeaflet)
+
+        return jsonArrayElements
+    },
+```
+
+### reassembleMultiPoints
+
+This function takes leaflet layers representing Multi Points, and returns a single GeoJSON element with all the MultiPoint values as one feature.
+
+```
+   reassembleMultiPoints: function ( multiPointElements){
+        let multiPointGeoJSONIndividual = [];
+
+        for (let individualMultiPoints in multiPointElements.arrayOfMultiPointElements){
+            multiPointGeoJSONIndividual.push(this.retrieveExistingGeoJSONFromLeaflet(multiPointElements.arrayOfMultiPointElements[individualMultiPoints]));
+        }
+        for (let singleMultiPoint in multiPointGeoJSONIndividual){
+            if (singleMultiPoint != 0) {
+            
+            //by putting all the points in the same section of the GeoJSON you reassmble the multipoint correctly
+            multiPointGeoJSONIndividual[0].geometry.coordinates.push(multiPointGeoJSONIndividual[singleMultiPoint].geometry.coordinates[0]);
+            }
+        }
+        //that's also why we only return the first point, as it has all the other points inside it
+        return multiPointGeoJSONIndividual[0];
+    },
+
+```
+
+The function's first loop starts by looping through all the layers that are from the same GeoCollection in the first place. Then it transforms the leaflet layer data into real GeoJSON via the retrieveExistingGeoJSONFromLeaflet function.
+
+Once all the leaflet layers have been transformed to GeoJSON everything still isn't quiet correct. For example instead of a Multi Point Feature having 10 different point values, you'd have ten Multi Point Features each with one point value.
+
+So since this function only accepts MultiPoints from the same collection, in the second loop we take all the coordinate values from layer multipoints and add them to the coordinates section of the first multi point.
+
+Then we just return that Multi Point feature and not the others ensuring you get your one Multi Point with ten valus and not vice versa.
