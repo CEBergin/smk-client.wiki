@@ -1128,3 +1128,164 @@ Once all the leaflet layers have been transformed to GeoJSON everything still is
 So since this function only accepts MultiPoints from the same collection, in the second loop we take all the coordinate values from layer multipoints and add them to the coordinates section of the first multi point.
 
 Then we just return that Multi Point feature and not the others ensuring you get your one Multi Point with ten valus and not vice versa.
+
+### checkForMatchingMultiPointIDs
+
+This checks if an arrayOfMultiPoints ID vlaue is the same as an individual Multi Point's ID value. 
+
+
+```
+   checkForMatchingMultiPointIDs : function (arrayOfMultiPoints, multiPointElement){
+        let match = false
+        if (arrayOfMultiPoints.id == multiPointElement.options.id ){
+            match = true;
+        }
+        return match
+    },
+```
+
+I am positive you understand how this works. 
+
+
+
+### handleLeafletDrawingsAndGeoJSONLayers
+
+This drawing is generally one of the last steps taken by the Session Export process. It's main concerns other than calling fillDrawingsWithGeoJSON (which does most of the work) it wraps the returned drawing in the FeatureCollections any of those GeoJSON drawings originally came from. As the Feature Collections are the outmost layer to wrap around GeoJSON it needs to be done last. Granted it probably could have been done first. But probably not in the middle.
+
+
+```
+ handleLeafletDrawingsAndGeoJSONLayers: function  ( smk, jsonObjectHolder ){
+                   // geometry collections can be multiple objects and must be stored in an array of their subelements until they can be all collected at once
+                    jsonObjectHolder = this.fillDrawingsWithGeoJSON(smk, jsonObjectHolder)
+                   //  wrap everything that comes from a feature collection in it's feature collection, that way markers which are outside their feature collections
+                   // will not interfere, eg we will only check markers outside feature elements versus markers inside feature elements
+
+                   // we can assume that points appear by themselves, or as part of a collection which contains other non point elements
+
+                   let arrayOfFeatureCollections = []
+                   for ( let drawing in jsonObjectHolder.drawings){
+                        let featureCollection = '{ "type": "FeatureCollection", "features" : [], "properties": { "featureCollectionID" : null}} ';
+                        featureCollection = JSON.parse(featureCollection);
+                        let featureCollectionID = null
+
+                        switch(jsonObjectHolder.drawings[drawing].geometry.type) {
+                            case "Point":
+                                featureCollectionID = this.getFeatureElementFeatureCollectionTime( jsonObjectHolder.drawings[drawing])
+                                arrayOfFeatureCollections = this.buildingAFeatureCollection ( arrayOfFeatureCollections, featureCollection, featureCollectionID, jsonObjectHolder.drawings[drawing])
+                                break;
+                            case "LineString":                                
+                                featureCollectionID = this.getFeatureElementFeatureCollectionTime( jsonObjectHolder.drawings[drawing])                                
+                                arrayOfFeatureCollections = this.buildingAFeatureCollection ( arrayOfFeatureCollections, featureCollection, featureCollectionID, jsonObjectHolder.drawings[drawing])
+                                break;
+                            case "Polygon":                               
+                                featureCollectionID = this.getFeatureElementFeatureCollectionTime( jsonObjectHolder.drawings[drawing])                              
+                                arrayOfFeatureCollections = this.buildingAFeatureCollection ( arrayOfFeatureCollections, featureCollection, featureCollectionID, jsonObjectHolder.drawings[drawing])
+                                break;
+                            case "MultiPoint":                                
+                                featureCollectionID = this.getFeatureElementFeatureCollectionTime( jsonObjectHolder.drawings[drawing])                               
+                                arrayOfFeatureCollections = this.buildingAFeatureCollection ( arrayOfFeatureCollections, featureCollection, featureCollectionID, jsonObjectHolder.drawings[drawing])
+                                break;
+                            case "MultiLineString":                                
+                                featureCollectionID = this.getFeatureElementFeatureCollectionTime( jsonObjectHolder.drawings[drawing])                                
+                                arrayOfFeatureCollections = this.buildingAFeatureCollection ( arrayOfFeatureCollections, featureCollection, featureCollectionID, jsonObjectHolder.drawings[drawing])
+                                break;
+                            case "MultiPolygon":                                
+                                featureCollectionID = this.getFeatureElementFeatureCollectionTime( jsonObjectHolder.drawings[drawing])                                
+                                arrayOfFeatureCollections = this.buildingAFeatureCollection ( arrayOfFeatureCollections, featureCollection, featureCollectionID, jsonObjectHolder.drawings[drawing])
+                                break;
+                            case "GeometryCollection":                            
+                                featureCollectionID = this.getFeatureElementFeatureCollectionTimeForGeometryCollection( jsonObjectHolder.drawings[drawing].geometry )                               
+                                arrayOfFeatureCollections = this.buildingAFeatureCollection ( arrayOfFeatureCollections, featureCollection, featureCollectionID, jsonObjectHolder.drawings[drawing])
+                                break;
+                            default:
+                                console.log("Not one of the choices")  
+                        }
+                   }
+                   // now that all the featureCollections have been built it should be safe to add them to the jsonObjectHolder, though ideally we'll clear out any element with
+                   // a feature collection id first, which works fine for non-markers. All loose markers outside collections 
+
+                   // remove all features with feature elements
+                   // create a temporary array to hold the drawings we want to keep
+                   let tempDrawings = []
+                   for ( let drawing in jsonObjectHolder.drawings) {
+                       if ( typeof jsonObjectHolder.drawings[drawing].properties =="undefined" || jsonObjectHolder.drawings[drawing].properties.featureCollectionTime != null){
+                           // this if handles the loose No Collection features which are supposed to be kept as they were added outside a feature collection (for non-geo collection)
+                            if (typeof jsonObjectHolder.drawings[drawing].properties !="undefined" && jsonObjectHolder.drawings[drawing].properties.featureCollectionTime == "No Collection"){
+                                tempDrawings.push(jsonObjectHolder.drawings[drawing])
+                            // the else-if on the other hand handles loose No Collection features which are kept as they're added outside a feature collection but are GeometryCollections
+                            } else if(typeof jsonObjectHolder.drawings[drawing].geometry.type !="undefined" && jsonObjectHolder.drawings[drawing].geometry.type == "GeometryCollection"){
+                                for ( let geometryCollectionElement in jsonObjectHolder.drawings[drawing].geometry.geometries){
+                                    if (typeof jsonObjectHolder.drawings[drawing].geometry.geometries[geometryCollectionElement].properties !="undefined" && jsonObjectHolder.drawings[drawing].geometry.geometries[geometryCollectionElement].properties.featureCollectionTime == "No Collection"){
+                                        tempDrawings.push(jsonObjectHolder.drawings[drawing])
+                                        break
+                                    }
+                                }
+                            } else {
+                                //this deletes all the elements that are part of feature collections and are already safely in those feature collections
+                                delete jsonObjectHolder.drawings[drawing];
+                            }
+                       } else {
+                           tempDrawings.push(jsonObjectHolder.drawings[drawing])
+                       }
+                   }
+                   jsonObjectHolder.drawings = tempDrawings;
+                   // once they're all removed the json object holder drawings can have the feature element collections added
+                   for (let featureCollectionFromArray in arrayOfFeatureCollections){
+                       jsonObjectHolder.drawings.push(arrayOfFeatureCollections[featureCollectionFromArray])
+                   }
+        return jsonObjectHolder
+    },
+
+```
+
+So this function right away fills in our jsonObjectHolder with all the data from fillDrawingsWithGeoJSON which means we have all our data set correctly, all our GeoJSON in place, and the only thing they're missing is being wrapped in a Feature Collection if they were from one originally.
+
+To do this we iterate through all the drawings in jsonObjectHolder.drawings and check it's type (note that because we're using uppercase values we're not matching any of the leaflet drawings that were translated to GeoJSON, these are all values that were originally GeoJSON).
+
+So for all the non-Geometry Collection types we get an ID to see which feature collection they belonged to, we pass that value alongside our arrayOfFeatureCollections (the empty shell to hold all the possible different Feature Collections),  the featureCollection object holding the GeoJSON structure of a Feature Collection, and then then the specific GeoJSON we're adding.
+
+If the value was part of a Feature Collection our arrayOfFeatureCollections is assigned itself but with a feature collection with GeoJSON inside it.
+
+This repeats for all our drawings and then we move to the second half of the Feature Collection process.
+
+```
+                   // now that all the featureCollections have been built it should be safe to add them to the jsonObjectHolder, though ideally we'll clear out any element with
+                   // a feature collection id first, which works fine for non-markers. All loose markers outside collections 
+
+                   // remove all features with feature elements
+                   // create a temporary array to hold the drawings we want to keep
+                   let tempDrawings = []
+                   for ( let drawing in jsonObjectHolder.drawings) {
+                       if ( typeof jsonObjectHolder.drawings[drawing].properties =="undefined" || jsonObjectHolder.drawings[drawing].properties.featureCollectionTime != null){
+                           // this if handles the loose No Collection features which are supposed to be kept as they were added outside a feature collection (for non-geo collection)
+                            if (typeof jsonObjectHolder.drawings[drawing].properties !="undefined" && jsonObjectHolder.drawings[drawing].properties.featureCollectionTime == "No Collection"){
+                                tempDrawings.push(jsonObjectHolder.drawings[drawing])
+                            // the else-if on the other hand handles loose No Collection features which are kept as they're added outside a feature collection but are GeometryCollections
+                            } else if(typeof jsonObjectHolder.drawings[drawing].geometry.type !="undefined" && jsonObjectHolder.drawings[drawing].geometry.type == "GeometryCollection"){
+                                for ( let geometryCollectionElement in jsonObjectHolder.drawings[drawing].geometry.geometries){
+                                    if (typeof jsonObjectHolder.drawings[drawing].geometry.geometries[geometryCollectionElement].properties !="undefined" && jsonObjectHolder.drawings[drawing].geometry.geometries[geometryCollectionElement].properties.featureCollectionTime == "No Collection"){
+                                        tempDrawings.push(jsonObjectHolder.drawings[drawing])
+                                        break
+                                    }
+                                }
+                            } else {
+                                //this deletes all the elements that are part of feature collections and are already safely in those feature collections
+                                delete jsonObjectHolder.drawings[drawing];
+                            }
+                       } else {
+                           tempDrawings.push(jsonObjectHolder.drawings[drawing])
+                       }
+                   }
+                   jsonObjectHolder.drawings = tempDrawings;
+                   // once they're all removed the json object holder drawings can have the feature element collections added
+                   for (let featureCollectionFromArray in arrayOfFeatureCollections){
+                       jsonObjectHolder.drawings.push(arrayOfFeatureCollections[featureCollectionFromArray])
+                   }
+
+```
+
+Because all the elements outside a Feature Collection were copied to inside a Feature Collection that data now exists in two places. Therefore everything outside that has a Feature Collection needs to be removed.
+
+This is accomplished by keeping an array of all the drawings we wish to keep, by creating a temp array and only transfering to it values that are either Features and Geometry Collections that did not have Feature Collections and entire Feature Collections. Anythng else loose is not transfered over and therefore discarded when drawings is given the value of tempDrawings.
+
+Then at the end all the Feature Collection(including their inner values) are added to the jsonObjectHolder.
