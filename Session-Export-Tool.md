@@ -701,6 +701,60 @@ Okay, this is the big one. It has a large loop, then calls multiple functions to
     },
 
 
+```
+
+It’s probably best if I break this down section by section and talk about the code handling certain things.
+
+
+```
+ // if (typeof smk.$viewer.map._layers[drawing].options.style == "undefined") is true it means these are leaflet drawn drawings and not geoJson imports
+            // this if is for leaflet layers created by the leaflet drawing tool
+            if (typeof smk.$viewer.map._layers[drawing].options.style == "undefined") {
+                    let drawingObj = this.getLeaftletDrawing(drawing, smk )
+                    //check if drawing exists, and then convert it to geoJSON before adding it to the jsonObjectHolder
+                    if (drawingObj != null) {
+                        let geoJSONDrawingObj = this.convertLeafletDrawingToGeoJSON(drawingObj);
+                        jsonObjectHolder.drawings.push( geoJSONDrawingObj );
+                    }
+
+
+```
+
+This if (right after the start of the for loop which is the third line of code in this function) is responsible for handling all the leaflet drawings held inside the map layers. They're identified with by being undefined style since leaflet drawings never have a style value.Then we just get the leaflet drawing, then convert it to GeoJSON, then add it to our drawings array.
+
+The next section is for seperating GeoJSON and GeoJSON that belongs to a Geometry Collection.
+
+
+```
+} else if (typeof smk.$viewer.map._layers[drawing].options.style !== "undefined" && typeof smk.$viewer.map._layers[drawing]._latlngs !== "undefined" ) {
+                    // these should be all the layers imported through the geojson import tool in layerimport AKA were originally in GeoJSON
+                    // need to handle geometry collections differently than straight geoJSON features
+                    if (smk.$viewer.map._layers[drawing].options.originalGeoJSONType == "GeometryCollection"){
+                        // check if arrayOfGeometryCollection already has a geometry collection in it
+                        // if it does we need to find which element contains the other geometry collection pieces
+                        if (arrayOfGeometryCollections.length != 0) {
+                            for ( let element in arrayOfGeometryCollections) {
+                                if (  this.checkForMatchingGeometryCollectionIDsAndHour(arrayOfGeometryCollections[element], smk.$viewer.map._layers[drawing])) {
+                                    arrayOfGeometryCollections[element].arrayOfGeoCollectionElements.push(smk.$viewer.map._layers[drawing])
+                                } else {
+                                    // only should be added if we've already checked the other elements in the array to make sure there was nothing there
+                                    if (element == arrayOfGeometryCollections.length - 1) {
+                                        //must be a part of a different geometry collection
+                                        arrayOfGeometryCollections.push(  this.createJSONGeometryCollectionObject(smk.$viewer.map._layers[drawing])   );
+                                    }
+                                }
+                            }                          
+                        } else {
+                            // if the array doesn't have any elements in it, we can add the first element to the array which contains this geometry element
+                            // as well as it's ID and Time for identification
+                            arrayOfGeometryCollections.push(  this.createJSONGeometryCollectionObject(smk.$viewer.map._layers[drawing])   );
+                        }
+                    } else {
+                        // handles everything that isn't a GeoJSON Geometry Collection
+                        let geoJSONFromImport = this.retrieveExistingGeoJSONFromLeaflet(smk.$viewer.map._layers[drawing]);
+                        jsonObjectHolder.drawings.push(geoJSONFromImport);
+                    }
+
 
 
 ```
