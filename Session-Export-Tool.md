@@ -14,6 +14,68 @@ title letting you know where all the useful functions start all the way down to 
 
 So that’s a lot of information and functions that are reasonably complex. So the plan here is to describe in a high level way how Session Export works by walking you through the various function calls (and it may not be a bad idea here to follow along with a debugger putting break points in various functions so you see how it works.) and giving you an idea of how the information is collected from SMK and packaged into a map-config file.
 
+
+## Adding the Session Export Tool to your Map-Config.json file
+```
+    {
+      "type": "sessionexport",
+      "enabled": true,
+      "order": 9,
+      "position": "list-menu",
+      "icon": "backup",
+      "title": "Session Export"
+    },
+```
+To add the Session Export Tool to your Map-Config.json file, navigate to the tools section. (Probably control-f for '"tools": [' minus single quotes. Once you find it, insert it between any two tools.
+
+For example if you see the tools like this:
+```
+
+    {
+      "type": "coordinate",
+      "enabled": true,
+      "order": 3
+    },
+    {
+      "type": "directions",
+      "enabled": true,
+      "order": 4,
+      "position": "toolbar",
+      "icon": "directions_car",
+      "title": "Directions"
+    },
+
+
+```
+
+Just add it in the middle like:
+```
+     {
+      "type": "coordinate",
+      "enabled": true,
+      "order": 3
+    },
+    {
+      "type": "sessionexport",
+      "enabled": true,
+      "order": 9,
+      "position": "list-menu",
+      "icon": "backup",
+      "title": "Session Export"
+    },
+    {
+      "type": "directions",
+      "enabled": true,
+      "order": 4,
+      "position": "toolbar",
+      "icon": "directions_car",
+      "title": "Directions"
+    },
+
+
+```
+Then on load the tool will be part of your map.
+
 Once I’ve discussed the data flow, then I’ll go into detail describing how each individual function operates in case you’re attempting to change something later.
 
 ## Data Flow
