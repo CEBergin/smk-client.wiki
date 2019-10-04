@@ -4,7 +4,7 @@ General Functionality
 
 On first load the SMK application should look similar to this:
 
-[Forest Health Base Image](https://github.com/CEBergin/smk-client/images/smk-wiki-images/ForestHealthSMKImages/ForestHealthBaseImage.PNG)|
+![Forest Health Base Image](https://raw.githubusercontent.com/CEBergin/smk-client/master/images/smk-wiki-images/ForestHealthSMKImages/ForestHealthBaseImage.PNG)
 
 SMK opens with the About Tool opened in the upper left. The About Tool sits on the Toolbar which looks similar to this, with the specific number of tools varying:
  
