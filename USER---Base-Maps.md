@@ -1,0 +1,3 @@
+The Base Maps Tool ![](https://raw.githubusercontent.com/CEBergin/smk-client/master/images/smk-wiki-images/ForestHealthSMKImages/materialDesignIcons/map-24px.svg?sanitize=true) allows for a selection between eight built in base maps. While they have no functional difference except for looks, the correct base map can make layers easier or harder to see, so when trying to present a particular layer choose a suitable base map.
+
+![](https://raw.githubusercontent.com/CEBergin/smk-client/master/images/smk-wiki-images/ForestHealthSMKImages/BaseMaps.PNG)
