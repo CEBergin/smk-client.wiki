@@ -13,9 +13,12 @@ From here if you click on identify features it will show a list of identified fe
  
 If you instead would prefer to add a single item to the Selection Panel instead click on a single item (in this example you’d click on the County of Vancouver) which will bring you to that items Identify Panel.
 
-![](https://raw.githubusercontent.com/CEBergin/smk-client/master/images/smk-wiki-images/ForestHealthSMKImages/SelectionPanelFeaturesFound.PNG)
+![](https://raw.githubusercontent.com/CEBergin/smk-client/master/images/smk-wiki-images/ForestHealthSMKImages/IdentifyPanel.PNG)
  
 From here just select Add to selection which will take you to the Selection Panel.  
+
+![](https://raw.githubusercontent.com/CEBergin/smk-client/master/images/smk-wiki-images/ForestHealthSMKImages/SelectionPanelWithInformation.PNG)
+
 From here you can view your information by clicking on the item you wish to see. To remove an item select the trashcan icon. And you can clear the whole list by pressing the clear button.
 
 
