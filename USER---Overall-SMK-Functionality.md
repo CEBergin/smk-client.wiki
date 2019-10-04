@@ -10,7 +10,7 @@ SMK opens with the About Tool opened in the upper left. The About Tool sits on t
  
 ![Main Tool Bar](https://raw.githubusercontent.com/CEBergin/smk-client/master/images/smk-wiki-images/ForestHealthSMKImages/mainToolBar.PNG)
 
-In the upper right are the Zoom Controls (though you can use your scroll wheel) and your drawing tools. They look like the bar to the right:
+In the upper right are the Zoom Controls (though you can use your scroll wheel) and your drawing tools. They look like the bar below:
 
 ![Zoom Controls](https://raw.githubusercontent.com/CEBergin/smk-client/master/images/smk-wiki-images/ForestHealthSMKImages/ZoomAndDrawingTools.PNG)
 
