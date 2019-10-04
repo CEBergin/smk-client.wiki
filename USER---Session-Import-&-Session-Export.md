@@ -8,7 +8,7 @@ The Session Import&Export buttons are located on the menu bar in the upper left 
 
 ### Session Export
 
-Session Export once clicked asks you to save a file named Map-Config.json. This is the file that captures your session as it is at that moment including all layers imported via Layer Import and Session Import. It also includes any GeoJSON you may have imported, as well as any drawings made using the leaflet drawing tools. Any labels attached to the map are saved to this file as well. The status of your map is also saved including the map’s current base map, where the map is centered, and which layers are visible.
+Session Export once clicked asks you to save a file named **Map-Config.json**. This is the file that captures your session as it is at that moment including all layers imported via Layer Import and Session Import. It also includes any GeoJSON you may have imported, as well as any drawings made using the leaflet drawing tools. Any labels attached to the map are saved to this file as well. The status of your map is also saved including the map’s current base map, where the map is centered, and which layers are visible.
 
 In summation, Session Export saves the entire map’s state as a session file called Map-Config.json.
 
