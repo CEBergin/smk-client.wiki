@@ -13,5 +13,7 @@ Portrait print captures a majority of your map view vertically.
 Browser Print does include WMS Layers but it generally only captures the left half of the screen and also does not include a preview of the area to be printed.
 
 Below an example of an open Print Menu:
+
+![Print Tool Menu](https://raw.githubusercontent.com/CEBergin/smk-client/master/images/smk-wiki-images/ForestHealthSMKImages/PrintTool.PNG)
  
  
