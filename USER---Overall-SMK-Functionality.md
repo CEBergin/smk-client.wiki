@@ -1,6 +1,6 @@
 While there are specific pages for each of the tools unique to SMK, this page will give you a quick overview of the tool in it's entirety.
 
-General Functionality
+## General Functionality
 
 On first load the SMK application should look similar to this:
 
