@@ -1,0 +1,1 @@
+The map image export tool allows a user to create a link to a third party provided content that is available for download. It creates an image of what you're looking at in several available formats.
